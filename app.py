@@ -1,307 +1,277 @@
 import streamlit as st
 from supabase import create_client, Client
 import pandas as pd
-import time
+import plotly.graph_objects as go
 import datetime
+import time
 import random
 
 # --- 1. KONFIGURATION & DESIGN ---
 st.set_page_config(page_title="Handball Pro AI", page_icon="🏆", layout="wide")
 
-# Modern CSS för "Premium-känslan"
+# Avancerad CSS för Premium-känsla och Dark Mode
 st.markdown("""
 <style>
-    /* Bakgrund och font */
-    .stApp {
-        background-color: #0E1117;
-        font-family: 'Helvetica Neue', sans-serif;
-    }
+    .stApp { background-color: #0E1117; font-family: 'Helvetica Neue', sans-serif; }
     
     /* Login Box */
-    .login-container {
-        background-color: #1F2937;
-        padding: 40px;
-        border-radius: 15px;
-        border: 1px solid #374151;
-        box-shadow: 0 4px 20px rgba(0,0,0,0.5);
-        text-align: center;
-    }
+    .login-container { background-color: #1F2937; padding: 40px; border-radius: 15px; border: 1px solid #374151; text-align: center; }
     
-    /* Kort-design för dashboard */
-    .dashboard-card {
-        background-color: #1F2937;
-        padding: 20px;
-        border-radius: 10px;
-        border-left: 5px solid #3B82F6;
-        box-shadow: 0 2px 5px rgba(0,0,0,0.2);
-        margin-bottom: 10px;
-    }
+    /* Dashboard Cards */
+    .card { background-color: #1F2937; padding: 20px; border-radius: 10px; border-left: 5px solid #3B82F6; margin-bottom: 10px; }
+    .card-red { border-left: 5px solid #EF4444; }
+    .card-green { border-left: 5px solid #10B981; }
+    .card-gold { border-left: 5px solid #F59E0B; }
     
-    /* Statusfärger */
-    .status-frisk { color: #10B981; font-weight: bold; }
-    .status-skadad { color: #EF4444; font-weight: bold; }
+    /* Match Center (iPad) */
+    .scoreboard { font-size: 3rem; font-weight: 900; text-align: center; background: #111827; padding: 20px; border-radius: 15px; color: #60A5FA; border: 2px solid #374151; }
     
-    /* Knappar */
-    .stButton>button {
-        width: 100%;
-        border-radius: 8px;
-        font-weight: bold;
-    }
+    /* AI Scout */
+    .scout-badge { background-color: #8B5CF6; color: white; padding: 2px 6px; border-radius: 4px; font-size: 0.7em; }
 </style>
 """, unsafe_allow_html=True)
 
-# --- 2. BACKEND KOPPLING (SUPABASE) ---
+# --- 2. BACKEND KOPPLING ---
 @st.cache_resource
 def init_connection():
     try:
         url = st.secrets["supabase"]["url"]
         key = st.secrets["supabase"]["key"]
         return create_client(url, key)
-    except:
-        return None
+    except: return None
 
 supabase = init_connection()
 
-# --- 3. LOGIK & FUNKTIONER ---
-
-# Hantera inloggnings-state
+# --- 3. SESSION STATE INIT ---
 if 'logged_in' not in st.session_state: st.session_state['logged_in'] = False
 if 'role' not in st.session_state: st.session_state['role'] = None
-if 'username' not in st.session_state: st.session_state['username'] = None
+if 'match_log' not in st.session_state: st.session_state['match_log'] = []
+if 'home_score' not in st.session_state: st.session_state['home_score'] = 0
+if 'away_score' not in st.session_state: st.session_state['away_score'] = 0
+
+# --- 4. FUNKTIONER (LOGIK) ---
 
 def fetch_data(table):
-    """Hämta data säkert"""
     if not supabase: return []
-    try:
-        response = supabase.table(table).select("*").execute()
-        return response.data
+    try: return supabase.table(table).select("*").execute().data
     except: return []
 
-def add_drill(name, category, desc, url):
-    """Lägg till övning (Endast Coach)"""
-    data = {"name": name, "category": category, "description": desc, "video_url": url, "source": "Coach"}
-    supabase.table("drills").insert(data).execute()
+def add_drill_db(name, category, desc, url, source="Coach"):
+    if not supabase: return
+    supabase.table("drills").insert({"name": name, "category": category, "description": desc, "video_url": url, "source": source}).execute()
 
-def delete_drill(drill_id):
-    """Ta bort övning (Endast Coach)"""
-    supabase.table("drills").delete().eq("id", drill_id).execute()
+def update_player_status(name, wellness, status):
+    supabase.table("players").update({"wellness": wellness, "status": status}).eq("name", name).execute()
 
-def update_player_status(player_name, wellness, status):
-    """Spelare rapporterar sin status"""
-    data = {"wellness": wellness, "status": status}
-    supabase.table("players").update(data).eq("name", player_name).execute()
+# Taktiktavla (Plotly)
+def draw_court(tactic_name):
+    fig = go.Figure()
+    # Plan
+    fig.add_shape(type="rect", x0=0, y0=0, x1=20, y1=15, line=dict(color="white", width=2), fillcolor="#1F2937")
+    fig.add_shape(type="circle", x0=4, y0=-6, x1=16, y1=6, line_color="red", line_width=2) # 6m
+    fig.add_shape(type="circle", x0=1, y0=-9, x1=19, y1=9, line_color="white", line_dash="dash") # 9m
+    # Mål
+    fig.add_shape(type="rect", x0=8.5, y0=-1, x1=11.5, y1=0, fillcolor="#FACC15")
+    
+    # Spelare (Exempel för växel)
+    if tactic_name == "Växel":
+        fig.add_trace(go.Scatter(x=[6, 10], y=[11, 12], mode='markers+text', text=['V9', 'M9'], marker=dict(size=20, color='blue')))
+        fig.add_annotation(x=10, y=9, ax=6, ay=11, showarrow=True, arrowcolor="orange") # Pil
+        
+    fig.update_layout(xaxis=dict(visible=False, range=[0,20]), yaxis=dict(visible=False, range=[-2,16]), 
+                      margin=dict(l=0, r=0, t=30, b=0), height=400, paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+                      title=f"Taktik: {tactic_name}")
+    return fig
 
-# --- 4. LOGIN-SKÄRMEN ---
+# Smart Planering (Tapering)
+def generate_smart_week(match_day, focus):
+    days = ["Måndag", "Tisdag", "Onsdag", "Torsdag", "Fredag", "Lördag", "Söndag"]
+    match_idx = {"Måndag":0, "Tisdag":1, "Onsdag":2, "Torsdag":3, "Fredag":4, "Lördag":5, "Söndag":6, "Ingen match":-1}.get(match_day)
+    
+    schedule = []
+    for i, day in enumerate(days):
+        intensity = "Medel"
+        content = "Teknik & Grundspel"
+        css = "card"
+        
+        if i == match_idx:
+            intensity = "MATCH"
+            content = "Samling, Taktik, Matchspel"
+            css = "card-gold"
+        elif i == (match_idx - 1) % 7: # Dagen innan
+            intensity = "Låg"
+            content = "Förberedelse, Taktisk genomgång, Aktivering"
+            css = "card-green"
+        elif i == (match_idx - 2) % 7 or i == (match_idx - 3) % 7: # 2-3 dagar innan
+            intensity = "Hög"
+            content = f"Tuff Fys + {focus} i högt tempo"
+            css = "card-red"
+        elif match_idx != -1 and i == (match_idx + 1) % 7: # Dagen efter
+            intensity = "Återhämtning"
+            content = "Rörlighet, Videoanalys, Rehab"
+            css = "card-green"
+            
+        schedule.append({"Dag": day, "Intensitet": intensity, "Innehåll": content, "CSS": css})
+    return schedule
+
+# AI Scout Simulator
+def run_ai_scout():
+    trends = ["GOG Kontring", "Magdeburg 1vs1", "Barca Linjespel", "Kielce Defense"]
+    return f"{random.choice(trends)} 2026"
+
+# --- 5. LOGIN SKÄRM ---
 def login_screen():
     col1, col2, col3 = st.columns([1, 2, 1])
     with col2:
         st.markdown("<h1 style='text-align: center; color: #60A5FA;'>HANDBALL PRO AI</h1>", unsafe_allow_html=True)
         st.markdown("<div class='login-container'>", unsafe_allow_html=True)
         
-        tab1, tab2 = st.tabs(["👨‍💼 COACH LOGIN", "🏃 SPELAR LOGIN"])
-        
-        # COACH LOGIN
+        tab1, tab2 = st.tabs(["COACH", "SPELARE"])
         with tab1:
-            st.write("Administratörsåtkomst")
-            password = st.text_input("Lösenord", type="password")
-            if st.button("Logga in som Coach"):
-                # HÄR SÄTTER VI LÖSENORDET (Du kan ändra "handboll2026")
-                if password == "handboll2026":
-                    st.session_state['logged_in'] = True
-                    st.session_state['role'] = "Coach"
-                    st.session_state['username'] = "Coach"
+            pwd = st.text_input("Lösenord", type="password")
+            if st.button("Logga in (Coach)"):
+                if pwd == "handboll2026": # Lösenordet
+                    st.session_state['logged_in'] = True; st.session_state['role'] = "Coach"; st.session_state['user'] = "Coach"
                     st.rerun()
-                else:
-                    st.error("Fel lösenord!")
-        
-        # SPELAR LOGIN (Netflix-style)
         with tab2:
-            st.write("Välj din profil")
             players = fetch_data("players")
             if players:
-                names = [p['name'] for p in players]
-                selected_player = st.selectbox("Vem är du?", names)
-                if st.button(f"Logga in som {selected_player}"):
-                    st.session_state['logged_in'] = True
-                    st.session_state['role'] = "Player"
-                    st.session_state['username'] = selected_player
+                p_names = [p['name'] for p in players]
+                who = st.selectbox("Välj profil", p_names)
+                if st.button("Logga in"):
+                    st.session_state['logged_in'] = True; st.session_state['role'] = "Player"; st.session_state['user'] = who
                     st.rerun()
-            else:
-                st.warning("Inga spelare hittades i databasen. Be coachen lägga till dig.")
-        
+            else: st.warning("Inga spelare i databasen.")
         st.markdown("</div>", unsafe_allow_html=True)
 
-# --- 5. HUVUDAPPLIKATIONEN ---
+# --- 6. HUVUDAPPEN (EFTER LOGIN) ---
 def main_app():
     # SIDOMENY
-    st.sidebar.image("https://cdn-icons-png.flaticon.com/512/33/33736.png", width=60)
-    st.sidebar.markdown(f"Inloggad som: **{st.session_state['username']}** ({st.session_state['role']})")
+    st.sidebar.title(f"Inloggad: {st.session_state['user']}")
+    if st.sidebar.button("Logga ut"):
+        st.session_state['logged_in'] = False; st.rerun()
     
-    if st.sidebar.button("Logga ut", type="primary"):
-        st.session_state['logged_in'] = False
-        st.session_state['role'] = None
-        st.rerun()
-    
-    # Menyn anpassas efter roll
+    # Menyval baserat på roll
     if st.session_state['role'] == "Coach":
-        menu = st.sidebar.radio("Navigering", ["🏠 Dashboard", "📅 Planering", "📚 Övningsbank", "👥 Truppen (Admin)"])
+        menu = st.sidebar.radio("Meny", ["🏠 Dashboard", "📅 Planering (AI)", "🔴 Live Match Center", "⚔️ Taktik & Video", "📡 AI Scout", "📚 Databas"])
     else:
-        menu = st.sidebar.radio("Navigering", ["🏠 Min Status", "📅 Veckans Pass", "👥 Laget"])
+        menu = st.sidebar.radio("Meny", ["🏠 Min Status", "📅 Veckoschema"])
 
-    # --- SIDA: DASHBOARD (COACH) ---
+    # --- VYER ---
+    
+    # 1. DASHBOARD
     if menu == "🏠 Dashboard" and st.session_state['role'] == "Coach":
-        st.title("Coach Dashboard 🧠")
-        
-        # Hämta realtidsdata
+        st.title("Coach Dashboard")
         players = fetch_data("players")
-        drills = fetch_data("drills")
-        
-        # KPI-Kort
         c1, c2, c3 = st.columns(3)
-        skadade = len([p for p in players if p['status'] != 'Frisk'])
+        risk = len([p for p in players if p['wellness'] < 5])
+        c1.metric("Trupp Wellness", f"{risk} i riskzon", delta_color="inverse")
+        c2.metric("Övningar", len(fetch_data("drills")))
+        c3.metric("Senaste Match", "Vinst 28-25")
+
+    # 2. PLANERING (DEN SMARTA)
+    elif menu == "📅 Planering (AI)":
+        st.title("Smart Kalender 🧠")
+        c1, c2 = st.columns(2)
+        match_day = c1.selectbox("Matchdag?", ["Lördag", "Söndag", "Fredag", "Ingen match"])
+        focus = c2.selectbox("Fokus", ["Försvar", "Anfall", "Kontring"])
         
-        with c1:
-            st.markdown(f"""<div class="dashboard-card"><h3>👥 Truppen</h3><h2>{len(players)} st</h2><p>{skadade} skadade/sjuka</p></div>""", unsafe_allow_html=True)
-        with c2:
-            st.markdown(f"""<div class="dashboard-card"><h3>📚 Övningar</h3><h2>{len(drills)} st</h2><p>I databasen</p></div>""", unsafe_allow_html=True)
-        with c3:
-            st.markdown(f"""<div class="dashboard-card"><h3>📅 Nästa Pass</h3><h2>Ikväll</h2><p>Fokus: Försvar</p></div>""", unsafe_allow_html=True)
+        if st.button("Generera Smart-Vecka"):
+            plan = generate_smart_week(match_day, focus)
             
-        st.divider()
-        st.subheader("⚠️ Varningar (Load Management)")
-        # Visa spelare med låg wellness
-        risk_players = [p for p in players if p['wellness'] < 5]
-        if risk_players:
-            for p in risk_players:
-                st.error(f"{p['name']} har låg wellness ({p['wellness']}/10). Bör vila.")
-        else:
-            st.success("Alla spelare verkar vara i form!")
-
-    # --- SIDA: MIN STATUS (SPELARE) ---
-    elif menu == "🏠 Min Status" and st.session_state['role'] == "Player":
-        st.title(f"Välkommen {st.session_state['username']} 👋")
-        
-        st.markdown('<div class="dashboard-card">', unsafe_allow_html=True)
-        st.subheader("📝 Daglig Rapport")
-        with st.form("status_report"):
-            new_wellness = st.slider("Hur mår kroppen idag? (1-10)", 1, 10, 8)
-            new_status = st.selectbox("Skadestatus", ["Frisk", "Känning", "Skadad", "Sjuk"])
+            st.write("---")
+            # Visa kalenderkort
+            cols = st.columns(4)
+            cols2 = st.columns(4)
+            all_cols = cols + cols2
             
-            if st.form_submit_button("Rapportera till Coach 🚀"):
-                update_player_status(st.session_state['username'], new_wellness, new_status)
-                st.success("Tack! Din status är uppdaterad.")
-        st.markdown('</div>', unsafe_allow_html=True)
+            for i, day in enumerate(plan):
+                with all_cols[i]:
+                    st.markdown(f"""
+                    <div class="{day['CSS']}">
+                        <h3>{day['Dag']}</h3>
+                        <b>{day['Intensitet']}</b><br>
+                        <small>{day['Innehåll']}</small>
+                    </div>
+                    """, unsafe_allow_html=True)
 
-    # --- SIDA: PLANERING (COACH) ---
-    elif menu == "📅 Planering":
-        st.title("Smart Planering 🤖")
+    # 3. LIVE MATCH CENTER (IPAD)
+    elif menu == "🔴 Live Match Center":
+        st.title("Live Match Center")
         
-        c1, c2 = st.columns([1, 2])
-        with c1:
-            st.markdown("### Inställningar")
-            fokus = st.selectbox("Fokusområde", ["Anfall", "Försvar", "Fys", "Målvakt"])
-            intensitet = st.select_slider("Intensitet", options=["Låg (Teknik)", "Medel", "Hög (Matchlikt)"])
-            
-            if st.button("Generera Pass Förslag"):
-                st.session_state['generated_pass'] = True
-                st.session_state['pass_fokus'] = fokus
+        c1, c2, c3 = st.columns([1, 2, 1])
+        with c1: 
+            if st.button("MOTSTÅNDARE +1"): st.session_state['away_score'] += 1; st.rerun()
+        with c2: st.markdown(f"<div class='scoreboard'>VI {st.session_state['home_score']} - {st.session_state['away_score']} DOM</div>", unsafe_allow_html=True)
         
-        with c2:
-            if 'generated_pass' in st.session_state:
-                st.subheader(f"Förslag: {st.session_state['pass_fokus']}")
-                
-                # Hämta relevanta övningar
-                all_drills = fetch_data("drills")
-                relevant = [d for d in all_drills if d['category'] == st.session_state['pass_fokus']]
-                
-                if relevant:
-                    valda = random.sample(relevant, min(3, len(relevant)))
-                    for drill in valda:
-                        with st.expander(f"📌 {drill['name']}", expanded=True):
-                            st.write(drill['description'])
-                            if drill['video_url']:
-                                st.markdown(f"[🎥 Visa Video]({drill['video_url']})")
-                else:
-                    st.warning("Hittade inga övningar i denna kategori. Lägg till fler i banken!")
-
-    # --- SIDA: VECKANS PASS (SPELARE) ---
-    elif menu == "📅 Veckans Pass":
-        st.title("Kommande Träningar")
-        st.info("Här ser du vad coachen planerat (Läsläge).")
-        # Här skulle man hämta sparade pass från DB, vi visar demo nu
-        st.markdown("""
-        * **Måndag:** Fys & Löpning (18:00)
-        * **Onsdag:** Handboll - Försvar (19:30)
-        * **Lördag:** MATCH vs Sävehof (14:00)
-        """)
-
-    # --- SIDA: ÖVNINGSBANK (COACH - ADMIN) ---
-    elif menu == "📚 Övningsbank":
-        st.title("Övningsbank (Admin)")
-        
-        tab_list, tab_add = st.tabs(["📂 Bläddra & Redigera", "➕ Lägg till Ny"])
-        
-        with tab_list:
-            drills = fetch_data("drills")
-            if drills:
-                for drill in drills:
-                    c1, c2 = st.columns([4, 1])
-                    with c1:
-                        with st.expander(f"{drill['name']} ({drill['category']})"):
-                            st.write(drill['description'])
-                            st.caption(f"Källa: {drill['source']}")
-                    with c2:
-                        st.write("") # Spacer
-                        if st.button("🗑️", key=f"del_{drill['id']}", help="Ta bort övning"):
-                            delete_drill(drill['id'])
-                            st.rerun()
-            else:
-                st.info("Banken är tom.")
-
-        with tab_add:
-            st.markdown("### Skapa ny övning")
-            with st.form("add_drill_form"):
-                n = st.text_input("Namn")
-                c = st.selectbox("Kategori", ["Anfall", "Försvar", "Fys"])
-                d = st.text_area("Beskrivning")
-                u = st.text_input("Länk (YouTube)")
-                
-                if st.form_submit_button("Spara till Databas"):
-                    add_drill(n, c, d, u)
-                    st.success("Sparad!")
-                    st.rerun()
-
-    # --- SIDA: TRUPPEN/LAGET ---
-    elif menu.startswith("👥"):
-        st.title("Laget")
+        st.write("---")
         players = fetch_data("players")
-        
-        if not players:
-            st.warning("Inga spelare inlagda.")
-        else:
-            # Visa som snygg tabell
-            df = pd.DataFrame(players)
-            
-            # Färgkodning för status
-            def color_status(val):
-                color = '#10B981' if val == 'Frisk' else '#EF4444'
-                return f'color: {color}; font-weight: bold'
-
-            st.dataframe(df[['name', 'position', 'status', 'wellness']].style.map(color_status, subset=['status']), use_container_width=True)
-            
-            # Endast Coach ser Admin-verktyg för spelare
-            if st.session_state['role'] == "Coach":
-                st.divider()
-                st.subheader("Admin: Lägg till spelare")
-                with st.form("new_player"):
-                    pn = st.text_input("Namn")
-                    pp = st.selectbox("Position", ["V9", "M9", "H9", "M6", "V6", "H6", "MV"])
-                    if st.form_submit_button("Lägg till"):
-                        supabase.table("players").insert({"name": pn, "position": pp}).execute()
-                        st.success(f"{pn} tillagd!")
+        if players:
+            # Action-knappar för spelare
+            cols = st.columns(3)
+            for i, p in enumerate(players):
+                with cols[i % 3]:
+                    st.markdown(f"**{p['name']}**")
+                    b1, b2 = st.columns(2)
+                    if b1.button("⚽ MÅL", key=f"g_{p['id']}"):
+                        st.session_state['home_score'] += 1
+                        st.session_state['match_log'].append(f"MÅL: {p['name']}")
                         st.rerun()
+                    if b2.button("❌ MISS", key=f"m_{p['id']}"):
+                        st.session_state['match_log'].append(f"MISS: {p['name']}")
 
-# --- 6. STARTA (KONTROLLERA INLOGGNING) ---
+        with st.expander("Logg"):
+            st.write(st.session_state['match_log'])
+
+    # 4. TAKTIK & VIDEO
+    elif menu == "⚔️ Taktik & Video":
+        st.title("Taktikrummet")
+        t1, t2 = st.tabs(["Taktiktavla", "Videobibliotek"])
+        with t1:
+            val = st.selectbox("Visa spel", ["Växel", "Japansk", "Övergång"])
+            st.plotly_chart(draw_court(val))
+        with t2:
+            st.info("Här visas videor från Supabase-databasen.")
+            drills = fetch_data("drills")
+            for d in drills:
+                if d['video_url']: st.markdown(f"**{d['name']}**: [Länk]({d['video_url']})")
+
+    # 5. AI SCOUT
+    elif menu == "📡 AI Scout":
+        st.title("AI Scout 📡")
+        if st.button("Scanna Internet"):
+            with st.spinner("Letar trender..."):
+                time.sleep(1)
+                fynd = run_ai_scout()
+            st.success(f"Hittade: {fynd}")
+            if st.button(f"Spara '{fynd}' till Databas"):
+                add_drill_db(fynd, "Elite", "AI Scoutad", "https://youtube.com", "AI Scout")
+                st.success("Sparad!")
+
+    # 6. DATABAS & TRUPP (ADMIN)
+    elif menu == "📚 Databas":
+        st.title("Databas Admin")
+        t1, t2 = st.tabs(["Övningar", "Spelare"])
+        with t1:
+            st.dataframe(pd.DataFrame(fetch_data("drills")))
+            with st.form("new_drill"):
+                n = st.text_input("Namn"); c = st.selectbox("Kat", ["Anfall", "Försvar"]); d = st.text_input("Beskrivning"); u = st.text_input("URL")
+                if st.form_submit_button("Lägg till"): add_drill_db(n, c, d, u); st.rerun()
+        with t2:
+            st.dataframe(pd.DataFrame(fetch_data("players")))
+            # Lägg till spelare kod här...
+
+    # --- SPELARVYER ---
+    elif menu == "🏠 Min Status":
+        st.title(f"Hej {st.session_state['user']}")
+        with st.form("stat"):
+            w = st.slider("Wellness (1-10)", 1, 10, 8)
+            s = st.selectbox("Status", ["Frisk", "Skadad"])
+            if st.form_submit_button("Skicka"):
+                update_player_status(st.session_state['user'], w, s)
+                st.success("Tack!")
+
+# --- 7. KÖR ---
 if __name__ == "__main__":
     if st.session_state['logged_in']:
         main_app()
