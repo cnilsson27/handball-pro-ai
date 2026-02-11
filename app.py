@@ -89,8 +89,16 @@ def draw_tactic_board(drill_type):
         fig.add_trace(go.Scatter(x=[2, 10, 18], y=[0, 3, -1], mode='markers', marker=dict(size=18, color='#3B82F6')))
         fig.add_annotation(x=18, y=-1, ax=2, ay=0, arrowcolor="#3B82F6", arrowwidth=3, arrowsize=2, text="Fas 1")
 
-    fig.update_layout(xaxis=dict(visible=False, range=[0,20]), yaxis=dict(visible=False, range=[-6,10]), 
-                      margin=dict(l=0,r=0,t=0,b=0), height=250, paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0"), showlegend=False)
+    # FIXAT: Här var felet tidigare (plot_bgcolor="rgba(0,0,0,0)")
+    fig.update_layout(
+        xaxis=dict(visible=False, range=[0,20]), 
+        yaxis=dict(visible=False, range=[-6,10]), 
+        margin=dict(l=0,r=0,t=0,b=0), 
+        height=250, 
+        paper_bgcolor="rgba(0,0,0,0)", 
+        plot_bgcolor="rgba(0,0,0,0)", 
+        showlegend=False
+    )
     return fig
 
 # --- 4. DEN DETALJERADE "HJÄRNAN" (AI GENERATOR) ---
