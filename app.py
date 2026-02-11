@@ -6,6 +6,7 @@ import plotly.express as px
 import datetime
 import time
 import random
+import json
 
 # --- 1. KONFIGURATION & DESIGN ---
 st.set_page_config(page_title="HANDBALL PRO ULTIMATE", page_icon="🔥", layout="wide")
@@ -29,7 +30,7 @@ st.markdown("""
         box-shadow: 0 0 15px rgba(37, 99, 235, 0.5); transform: scale(1.02);
     }
     
-    /* 3. CONTAINERS (Dessa ersätter den trasiga HTML-koden) */
+    /* 3. CONTAINERS */
     [data-testid="stVerticalBlock"] > [style*="flex-direction: column;"] > [data-testid="stVerticalBlock"] {
         background-color: rgba(30, 41, 59, 0.5);
         border: 1px solid rgba(255, 255, 255, 0.1);
@@ -104,7 +105,7 @@ def generate_smart_session_v2(user_prompt):
     plan.append({
         "time": "00-15", "phase": "Uppvärmning", 
         "drill": f"Dynamic Warmup ({topic})",
-        "desc": "Börja med generell cirkulation. Gå över till dynamisk rörlighet. Avsluta med grenspecifik aktivering (gummiband/stege).",
+        "desc": "Börja med generell cirkulation i 5 minuter. Gå över till dynamisk rörlighet (höft, axlar). Avsluta med grenspecifik aktivering med gummiband eller stege för att få igång fötterna.",
         "coaching": "• Noggrannhet i rörelserna.\n• Öka pulsen successivt.\n• Fokusera på skadeförebyggande.",
         "video_q": f"handball dynamic warmup {topic}"
     })
@@ -113,7 +114,7 @@ def generate_smart_session_v2(user_prompt):
     plan.append({
         "time": "15-35", "phase": "Teknik & Detalj", 
         "drill": f"{topic} Technical Drills",
-        "desc": f"Isolerad teknikträning för {topic}. Fokusera på biomekanik, fotarbete och timing. Ingen press från försvarare ännu.",
+        "desc": f"Isolerad teknikträning för {topic}. Ingen press från försvarare till en början. Fokusera på biomekanik, korrekt fotarbete och timing i rörelsen. Gör många repetitioner.",
         "coaching": "• Rätt armföring och fotarbete.\n• Hög koncentration varje repetition.\n• Ge individuell feedback.",
         "video_q": f"handball technical training {topic} drills"
     })
@@ -122,7 +123,7 @@ def generate_smart_session_v2(user_prompt):
     plan.append({
         "time": "35-65", "phase": "Huvudmoment (Spel)", 
         "drill": f"Concept Play: {topic}",
-        "desc": f"Applicera tekniken i spelmoment 4mot4 eller 6mot6. {user_prompt.capitalize()}. Provocera fram situationer för {topic}.",
+        "desc": f"Applicera tekniken i spelmoment, t.ex. 4 mot 4 eller 6 mot 6 på ett mål. {user_prompt.capitalize()}. Provocera fram situationer där spelarna tvingas använda {topic}.",
         "coaching": "• Stanna spelet vid bra aktioner (positiv förstärkning).\n• Kräv matchtempo.\n• Acceptera tekniska fel, men inte felbeslut.",
         "video_q": f"handball tactical training {topic}"
     })
@@ -132,7 +133,7 @@ def generate_smart_session_v2(user_prompt):
     plan.append({
         "time": "65-80", "phase": "Fys & Puls", 
         "drill": f"High Intensity {phys_type}",
-        "desc": "Korta intensiva intervaller (t.ex. Tabata eller Idioten). Syftet är att tömma tanken och bygga mental styrka.",
+        "desc": "Korta intensiva intervaller (t.ex. Tabata 20s/10s eller Idioten). Syftet är att tömma tanken, bygga mental styrka och förbättra återhämtningsförmågan.",
         "coaching": "• Ingen teknik, bara vilja.\n• Peppa varandra högljutt.\n• Ingen får ge upp.",
         "video_q": f"handball {phys_type} drill intervals"
     })
@@ -141,7 +142,7 @@ def generate_smart_session_v2(user_prompt):
     plan.append({
         "time": "80-90", "phase": "Avslut", 
         "drill": "Samling & Nedvarvning",
-        "desc": "Kort stretching och sammanfattning av passet.",
+        "desc": "Kort stretching, rörlighet och sammanfattning av passet. Ge feedback till gruppen.",
         "coaching": "• Positivt avslut.\n• Påminn om nästa träning.",
         "video_q": "handball team cooldown"
     })
@@ -174,11 +175,11 @@ def generate_smart_week(match_day, focus):
     idx = {"Mån":0, "Tis":1, "Ons":2, "Tor":3, "Fre":4, "Lör":5, "Sön":6, "Ingen match":-1}.get(match_day[:3])
     schedule = []
     for i, d in enumerate(days):
-        intens = "Medel"; content = "Teknik"; css = "border-left: 5px solid #60A5FA;" # Blå
+        intens = "Medel"; content = "Teknik"; css = "border-left: 5px solid #60A5FA;" 
         if idx != -1:
-            if i == idx: intens="MATCH"; content="Samling & Match"; css="border-left: 5px solid #F59E0B;" # Guld
-            elif i == (idx-1)%7: intens="Låg"; content="Taktik & Aktivering"; css="border-left: 5px solid #10B981;" # Grön
-            elif i == (idx-2)%7 or i == (idx-3)%7: intens="Hög"; content=f"Fys + {focus}"; css="border-left: 5px solid #EF4444;" # Röd
+            if i == idx: intens="MATCH"; content="Samling & Match"; css="border-left: 5px solid #F59E0B;" 
+            elif i == (idx-1)%7: intens="Låg"; content="Taktik & Aktivering"; css="border-left: 5px solid #10B981;" 
+            elif i == (idx-2)%7 or i == (idx-3)%7: intens="Hög"; content=f"Fys + {focus}"; css="border-left: 5px solid #EF4444;" 
         schedule.append({"Dag": d, "Intensitet": intens, "Innehåll": content, "CSS": css})
     return schedule
 
@@ -193,13 +194,22 @@ def draw_court(tactic):
     fig.update_layout(xaxis=dict(visible=False, range=[0,20]), yaxis=dict(visible=False, range=[-2,16]), height=400, margin=dict(l=0,r=0,t=20,b=0), paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
     return fig
 
+def generate_gym_program(phase):
+    if phase == "Uppbyggnad": prog = [{"Övning": "Knäböj", "Set": "4x10"}, {"Övning": "Bänkpress", "Set": "4x10"}]; foc = "Hypertrofi"
+    elif phase == "Maxstyrka": prog = [{"Övning": "Tung Knäböj", "Set": "5x3"}, {"Övning": "Marklyft", "Set": "3x3"}]; foc = "Nervsystem"
+    else: prog = [{"Övning": "Frivändning", "Set": "4x3"}, {"Övning": "Boxhopp", "Set": "5x3"}]; foc = "Explosivitet"
+    return prog, foc
+
+def generate_preseason_plan(weeks):
+    return [{"Vecka": i, "Fokus": "Grundfys & Volym" if i<weeks/3 else "Tung Styrka" if i<(weeks/3)*2 else "Explosivitet"} for i in range(1, weeks+1)]
+
 # --- 4. LOGIN ---
 def login_screen():
     st.markdown("<br><br>", unsafe_allow_html=True)
     c1, c2, c3 = st.columns([1, 1, 1])
     with c2:
         st.markdown("""
-        <div style="background:rgba(17,24,39,0.95); padding:40px; border-radius:24px; border:1px solid #374151; text-align:center;">
+        <div style="background:rgba(17,24,39,0.95); padding:40px; border-radius:24px; border:1px solid #374151; text-align:center; box-shadow: 0 20px 50px rgba(0,0,0,0.5);">
             <h1 style='font-size:3.5rem; margin-bottom:0;'>HANDBALL<span style='color:#3B82F6'>PRO</span></h1>
             <p style='color:#94A3B8; letter-spacing:3px; font-size:0.9rem; margin-bottom:30px;'>ULTIMATE EDITION</p>
         </div>
@@ -220,7 +230,7 @@ def main_app():
     with st.sidebar:
         st.markdown(f"## 👋 {st.session_state['user']}")
         if st.session_state['role'] == "Coach":
-            menu = st.radio("NAVIGERING", ["🏠 Dashboard", "📅 Kalender & Närvaro", "📡 AI Session Architect", "🔴 Live Match", "📈 Statistik", "🏋️ Performance Center", "⚔️ Taktik & Video", "💬 Team Hub", "👥 Trupp & Data"])
+            menu = st.radio("MENY", ["🏠 Dashboard", "📅 Kalender & Närvaro", "📡 AI Session Architect", "🔴 Live Match", "📈 Statistik", "🏋️ Performance Center", "⚔️ Taktik & Video", "💬 Team Hub", "👥 Trupp & Data"])
         else:
             menu = st.radio("MENY", ["🏠 Min Status", "📅 Veckans Schema", "💬 Team Hub"])
         st.divider()
@@ -232,13 +242,12 @@ def main_app():
         c1, c2, c3, c4 = st.columns(4)
         pl = fetch_data("players")
         skadade = len([p for p in pl if p.get('status') != 'Frisk'])
-        c1.metric("Närvaro", "88%", "+2%")
-        c2.metric("Skador", f"{skadade}", "Rehab")
-        c3.metric("Form", "8.2", "+0.1")
-        c4.metric("Match", "Lördag", "vs Sävehof")
-        st.info("💡 **Tips:** Använd 'AI Session Architect' för att planera dagens pass.")
+        c1.metric("Närvaro", "88%")
+        c2.metric("Skador", f"{skadade}")
+        c3.metric("Form", "8.2")
+        c4.metric("Nästa Match", "Lör")
 
-    # --- 2. AI SESSION ARCHITECT (STABIL VERSION) ---
+    # --- 2. AI SESSION ARCHITECT (HÄR ÄR FIXEN) ---
     elif menu == "📡 AI Session Architect":
         st.markdown("# AI Session Architect 🤖")
         st.info("Skriv vad du vill träna nedan, så skapar AI ett detaljerat pass åt dig.")
@@ -267,11 +276,13 @@ def main_app():
                 with st.container(border=True):
                     c1, c2 = st.columns([1, 4])
                     with c1:
-                        st.markdown(f"**{block['time']} min**")
-                        st.caption(block['phase'])
+                        st.markdown(f"## {block['time']}")
+                        st.caption("minuter")
+                        st.markdown(f"**{block['phase']}**")
                     with c2:
                         st.subheader(block['drill'])
-                        st.write(block['desc'])
+                        # HÄR ÄR BESKRIVNINGEN!
+                        st.markdown(f"📝 **Utförande:** {block['desc']}")
                         
                         # Coaching ruta
                         st.info(f"📢 **COACHING POINTS:**\n\n{block['coaching']}")
@@ -292,7 +303,6 @@ def main_app():
                 cols = st.columns(7)
                 for i, d in enumerate(st.session_state['week_plan']):
                     with cols[i]:
-                        # Använd container för styling istället för raw html
                         with st.container(border=True):
                             st.write(f"**{d['Dag']}**")
                             st.caption(d['Intensitet'])
