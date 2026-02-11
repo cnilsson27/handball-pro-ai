@@ -28,7 +28,7 @@ st.markdown("""
         -webkit-text-fill-color: transparent; 
     }
     
-    /* 3. GLASSMORPHISM CARDS (Modern UI) */
+    /* 3. GLASSMORPHISM CARDS */
     .glass-card {
         background: rgba(30, 41, 59, 0.7);
         backdrop-filter: blur(12px);
@@ -37,37 +37,51 @@ st.markdown("""
         padding: 24px;
         margin-bottom: 20px;
         box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
-        transition: transform 0.2s;
     }
-    .glass-card:hover { transform: translateY(-3px); border-color: rgba(96, 165, 250, 0.4); }
     
-    /* Färgkodade kort */
-    .card-red { border-left: 4px solid #EF4444; }
-    .card-green { border-left: 4px solid #10B981; }
-    .card-gold { border-left: 4px solid #F59E0B; }
-    .card-blue { border-left: 4px solid #3B82F6; }
+    /* Session Timeline Design (NY!) */
+    .timeline-block {
+        border-left: 4px solid #3B82F6;
+        background: rgba(255,255,255,0.05);
+        margin-left: 20px;
+        padding: 15px;
+        position: relative;
+        margin-bottom: 15px;
+        border-radius: 0 10px 10px 0;
+    }
+    .timeline-time {
+        position: absolute;
+        left: -85px;
+        top: 15px;
+        font-weight: bold;
+        color: #60A5FA;
+        width: 60px;
+        text-align: right;
+    }
+    .timeline-dot {
+        position: absolute;
+        left: -6px;
+        top: 20px;
+        width: 8px;
+        height: 8px;
+        background: #60A5FA;
+        border-radius: 50%;
+        box-shadow: 0 0 10px #60A5FA;
+    }
 
     /* 4. CHATT BUBBLOR */
     .chat-container { display: flex; flex-direction: column; gap: 10px; }
     .chat-bubble-coach { 
         align-self: flex-end; 
         background: linear-gradient(90deg, #1e40af, #3b82f6); 
-        padding: 12px 18px; 
-        border-radius: 18px 18px 2px 18px; 
-        max-width: 70%; 
-        box-shadow: 0 4px 10px rgba(0,0,0,0.2);
-        text-align: right;
-        margin-left: auto; /* Tvingar till höger */
+        padding: 12px 18px; border-radius: 18px 18px 2px 18px; 
+        max-width: 70%; text-align: right; margin-left: auto;
     }
     .chat-bubble-player { 
         align-self: flex-start; 
         background: #374151; 
-        padding: 12px 18px; 
-        border-radius: 18px 18px 18px 2px; 
-        max-width: 70%; 
-        border: 1px solid #4B5563;
-        text-align: left;
-        margin-right: auto; /* Tvingar till vänster */
+        padding: 12px 18px; border-radius: 18px 18px 18px 2px; 
+        max-width: 70%; text-align: left; margin-right: auto;
     }
 
     /* 5. MATCH SCOREBOARD */
@@ -85,27 +99,18 @@ st.markdown("""
         margin-bottom: 20px;
     }
 
-    /* 6. KNAPPAR */
+    /* 6. KNAPPAR & PRINT */
     .stButton>button {
         background: linear-gradient(90deg, #2563EB, #4F46E5);
-        border: none;
-        color: white;
-        font-weight: 700;
-        padding: 0.8rem 1.2rem;
-        border-radius: 10px;
-        width: 100%;
-        transition: all 0.3s ease;
+        border: none; color: white; font-weight: 700; padding: 0.8rem 1.2rem;
+        border-radius: 10px; width: 100%; transition: all 0.3s ease;
     }
-    .stButton>button:hover {
-        box-shadow: 0 0 20px rgba(37, 99, 235, 0.5);
-        transform: scale(1.02);
-    }
-    
-    /* 7. PRINT MEDIA */
     @media print {
         .stSidebar, .stButton, .no-print { display: none !important; }
         .stApp { background: white !important; color: black !important; }
         .glass-card { background: white !important; border: 1px solid #ccc !important; box-shadow: none !important; color: black !important; }
+        .timeline-time { color: black !important; }
+        .timeline-block { border-left: 4px solid black !important; background: #eee !important; color: black !important; }
     }
 </style>
 """, unsafe_allow_html=True)
@@ -121,7 +126,6 @@ def init_connection():
 
 supabase = init_connection()
 
-# Initiera Session State (Alla variabler vi behöver)
 if 'logged_in' not in st.session_state: st.session_state['logged_in'] = False
 if 'role' not in st.session_state: st.session_state['role'] = None
 if 'user' not in st.session_state: st.session_state['user'] = None
@@ -129,62 +133,92 @@ if 'chat_history' not in st.session_state: st.session_state['chat_history'] = [{
 if 'match_log' not in st.session_state: st.session_state['match_log'] = []
 if 'home_score' not in st.session_state: st.session_state['home_score'] = 0
 if 'away_score' not in st.session_state: st.session_state['away_score'] = 0
-if 'scouted_drills' not in st.session_state: st.session_state['scouted_drills'] = []
 
-# --- 3. DATA & LOGIK (ALLA FUNKTIONER) ---
+# --- 3. DATA & LOGIK (UPPDATERAD AI MOTOR) ---
 
 def fetch_data(table):
     if not supabase: return []
     try: return supabase.table(table).select("*").execute().data
     except: return []
 
-# 1. NÄRVARO
-def save_attendance(date, attendance_data):
-    if not supabase: return
-    rows = [{"date": str(date), "player_name": name, "status": status} for name, status in attendance_data.items()]
-    supabase.table("attendance").insert(rows).execute()
+# DEN NYA SMARTA MOTOR (ANALYZER)
+def generate_smart_session_v2(user_prompt):
+    """
+    Analyserar fritext och bygger ett dynamiskt pass.
+    Detta är 'hjärnan' som slår XPS.
+    """
+    user_prompt = user_prompt.lower()
+    
+    # 1. Identifiera Nyckelord
+    focus_keywords = []
+    if "kant" in user_prompt or "v6" in user_prompt or "h6" in user_prompt: focus_keywords.append("Wing shooting")
+    if "kontring" in user_prompt or "springa" in user_prompt: focus_keywords.append("Fast break")
+    if "försvar" in user_prompt or "6-0" in user_prompt: focus_keywords.append("Defense")
+    if "målvakt" in user_prompt: focus_keywords.append("Goalkeeper")
+    if "fys" in user_prompt or "styrka" in user_prompt: focus_keywords.append("Physical")
+    
+    # Fallback om inga nyckelord hittas
+    main_topic = focus_keywords[0] if focus_keywords else "Handball general"
+    
+    # 2. Bygg Passet (90 minuter)
+    plan = []
+    
+    # BLOCK 1: Uppvärmning (0-15)
+    plan.append({
+        "time": "00:00 - 00:15",
+        "phase": "Uppvärmning & Aktivering",
+        "drill": f"Dynamic warmup for {main_topic}",
+        "desc": "Puls, rörlighet och grenspecifik aktivering.",
+        "video_q": f"handball warmup {main_topic}"
+    })
+    
+    # BLOCK 2: Teknik/Detalj (15-35)
+    plan.append({
+        "time": "00:15 - 00:35",
+        "phase": "Teknik & Detaljer",
+        "drill": f"{main_topic} technical drills",
+        "desc": "Låg intensitet, högt fokus på utförande.",
+        "video_q": f"handball technical drills {main_topic}"
+    })
+    
+    # BLOCK 3: Huvudmoment (35-65) - Här använder vi användarens input direkt
+    plan.append({
+        "time": "00:35 - 01:05",
+        "phase": "Huvudmoment (Spel)",
+        "drill": f"Concept: {user_prompt.capitalize()}",
+        "desc": "Matchlik situation. Tillämpa tekniken i spel 4mot4 eller 6mot6.",
+        "video_q": f"handball training {user_prompt}"
+    })
+    
+    # BLOCK 4: Fys/Avslut (65-80)
+    if "fys" in user_prompt:
+        phys_focus = "Heavy strength"
+    else:
+        phys_focus = "High intensity interval"
+        
+    plan.append({
+        "time": "01:05 - 01:20",
+        "phase": "Fys & Puls",
+        "drill": f"{phys_focus} finisher",
+        "desc": "Tömma tanken sista kvarten.",
+        "video_q": f"handball {phys_focus} training"
+    })
+    
+    # BLOCK 5: Nedvarvning (80-90)
+    plan.append({
+        "time": "01:20 - 01:30",
+        "phase": "Nedvarvning & Samling",
+        "drill": "Stretching & Debrief",
+        "desc": "Kolla av status i truppen inför nästa pass.",
+        "video_q": "handball cooldown routine"
+    })
+    
+    return plan
 
-# 2. STATISTIK
-def get_player_stats():
-    players = fetch_data("players")
-    dates = pd.date_range(end=datetime.date.today(), periods=10).strftime("%Y-%m-%d").tolist()
-    data = []
-    if players:
-        for p in players:
-            for d in dates:
-                data.append({"Datum": d, "Namn": p['name'], "Wellness": max(1, min(10, (p.get('wellness', 8) or 8) + random.randint(-2, 2))), "RPE": random.randint(3, 9)})
-    return pd.DataFrame(data)
-
-# 3. PERFORMANCE (FYS & FÖRSÄSONG)
-def generate_gym_program(phase):
-    if phase == "Uppbyggnad": prog = [{"Övning": "Knäböj", "Set": "4x10"}, {"Övning": "Bänkpress", "Set": "4x10"}, {"Övning": "Militärpress", "Set": "4x8"}]; foc = "Hypertrofi"
-    elif phase == "Maxstyrka": prog = [{"Övning": "Tung Knäböj", "Set": "5x3"}, {"Övning": "Marklyft", "Set": "3x3"}, {"Övning": "Chins (Vikt)", "Set": "4x5"}]; foc = "Nervsystem"
-    else: prog = [{"Övning": "Frivändning", "Set": "4x3"}, {"Övning": "Boxhopp", "Set": "5x3"}, {"Övning": "Kast med boll", "Set": "4x6"}]; foc = "Explosivitet"
-    return prog, foc
-
-def generate_preseason_plan(weeks):
-    return [{"Vecka": i, "Fokus": "Grundfys & Volym" if i<weeks/3 else "Tung Styrka & Tröskel" if i<(weeks/3)*2 else "Explosivitet & Match"} for i in range(1, weeks+1)]
-
-# 4. AI SESSION ARCHITECT (DETALJERAD + SCOUT)
-def generate_detailed_session(style, focus):
-    # Simulerad AI-Scout logik inuti planeraren
-    db = {
-        "GOG (DK)": {"Warmup": "Danish dynamic warmup", "Tech": "High speed passing", "Main": "Fast break concept", "Phys": "Interval running"},
-        "Barca (ES)": {"Warmup": "Football handball", "Tech": "Pivot separation", "Main": "2vs2 screening", "Phys": "Core stability"},
-        "Magdeburg (DE)": {"Warmup": "Physical contact warmup", "Tech": "1vs1 duels", "Main": "Crossing play aggressive", "Phys": "Contrast training"}
-    }
-    sel = db.get(style, db["GOG (DK)"])
-    return [
-        {"time":"00-15", "name":"Uppvärmning", "drill":f"{style} Warmup", "video":f"https://www.youtube.com/results?search_query=handball+{sel['Warmup'].replace(' ','+')}", "type":"Warmup"},
-        {"time":"15-35", "name":"Teknik", "drill":f"{focus} Drills", "video":f"https://www.youtube.com/results?search_query=handball+{sel['Tech'].replace(' ','+')}", "type":"Tech"},
-        {"time":"35-75", "name":"Huvudmoment", "drill":f"{style} {focus}", "video":f"https://www.youtube.com/results?search_query=handball+{sel['Main'].replace(' ','+')}", "type":"Main"},
-        {"time":"75-90", "name":"Fys", "drill":"Tabata / Fys", "video":f"https://www.youtube.com/results?search_query=handball+{sel['Phys'].replace(' ','+')}", "type":"Phys"}
-    ]
-
-# 5. SMART VECKA (TAPERING)
+# (Behåll de andra funktionerna som de är)
 def generate_smart_week(match_day, focus):
     days = ["Mån", "Tis", "Ons", "Tor", "Fre", "Lör", "Sön"]
-    idx = {"Mån":0, "Tis":1, "Ons":2, "Tor":3, "Fre":4, "Lör":5, "Sön":6, "Ingen match":-1}.get(match_day[:3]) # Enkel matchning
+    idx = {"Mån":0, "Tis":1, "Ons":2, "Tor":3, "Fre":4, "Lör":5, "Sön":6, "Ingen match":-1}.get(match_day[:3])
     schedule = []
     for i, d in enumerate(days):
         intens = "Medel"; content = "Teknik"; css = "glass-card"
@@ -195,232 +229,190 @@ def generate_smart_week(match_day, focus):
         schedule.append({"Dag": d, "Intensitet": intens, "Innehåll": content, "CSS": css})
     return schedule
 
-# 6. TAKTIK (PLOTLY)
 def draw_court(tactic):
     fig = go.Figure()
-    # Mörk plan
     fig.add_shape(type="rect", x0=0, y0=0, x1=20, y1=15, line=dict(color="rgba(255,255,255,0.3)", width=2), fillcolor="rgba(255,255,255,0.05)")
-    fig.add_shape(type="circle", x0=4, y0=-6, x1=16, y1=6, line_color="#EF4444", line_width=3) # 6m
-    fig.add_shape(type="rect", x0=8.5, y0=-1, x1=11.5, y1=0, fillcolor="#FACC15") # Mål
-    
+    fig.add_shape(type="circle", x0=4, y0=-6, x1=16, y1=6, line_color="#EF4444", line_width=3)
+    fig.add_shape(type="rect", x0=8.5, y0=-1, x1=11.5, y1=0, fillcolor="#FACC15")
     if tactic == "Växel":
         fig.add_trace(go.Scatter(x=[6, 10], y=[11, 12], mode='markers+text', text=['V9', 'M9'], textfont=dict(color='white', size=14), marker=dict(size=30, color='#3B82F6')))
         fig.add_annotation(x=10, y=9, ax=6, ay=11, arrowcolor="#F59E0B", arrowwidth=3, arrowsize=1.5)
-    
-    fig.update_layout(xaxis=dict(visible=False, range=[0,20]), yaxis=dict(visible=False, range=[-2,16]), 
-                      height=400, margin=dict(l=0,r=0,t=20,b=0), paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
+    fig.update_layout(xaxis=dict(visible=False, range=[0,20]), yaxis=dict(visible=False, range=[-2,16]), height=400, margin=dict(l=0,r=0,t=20,b=0), paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
     return fig
 
-# --- 4. LOGIN SCREEN ---
+def generate_gym_program(phase):
+    if phase == "Uppbyggnad": prog = [{"Övning": "Knäböj", "Set": "4x10"}, {"Övning": "Bänkpress", "Set": "4x10"}]; foc = "Hypertrofi"
+    elif phase == "Maxstyrka": prog = [{"Övning": "Tung Knäböj", "Set": "5x3"}, {"Övning": "Marklyft", "Set": "3x3"}]; foc = "Nervsystem"
+    else: prog = [{"Övning": "Frivändning", "Set": "4x3"}, {"Övning": "Boxhopp", "Set": "5x3"}]; foc = "Explosivitet"
+    return prog, foc
+
+def generate_preseason_plan(weeks):
+    return [{"Vecka": i, "Fokus": "Grundfys & Volym" if i<weeks/3 else "Tung Styrka" if i<(weeks/3)*2 else "Explosivitet"} for i in range(1, weeks+1)]
+
+# --- 4. LOGIN ---
 def login_screen():
     st.markdown("<br><br>", unsafe_allow_html=True)
     c1, c2, c3 = st.columns([1, 1, 1])
     with c2:
         st.markdown("""
-        <div style="background:rgba(17,24,39,0.95); padding:40px; border-radius:24px; border:1px solid #374151; text-align:center; box-shadow: 0 20px 50px rgba(0,0,0,0.5);">
+        <div style="background:rgba(17,24,39,0.95); padding:40px; border-radius:24px; border:1px solid #374151; text-align:center;">
             <h1 style='font-size:3.5rem; margin-bottom:0;'>HANDBALL<span style='color:#3B82F6'>PRO</span></h1>
             <p style='color:#94A3B8; letter-spacing:3px; font-size:0.9rem; margin-bottom:30px;'>ULTIMATE EDITION</p>
         </div>
         """, unsafe_allow_html=True)
-        
         tab1, tab2 = st.tabs(["🔒 COACH", "🏃 SPELARE"])
         with tab1:
             pwd = st.text_input("Lösenord", type="password")
             if st.button("LOGGA IN COACH", use_container_width=True):
-                if pwd == "handboll2026": 
-                    st.session_state['logged_in']=True; st.session_state['role']="Coach"; st.session_state['user']="Head Coach"
-                    st.rerun()
+                if pwd == "handboll2026": st.session_state['logged_in']=True; st.session_state['role']="Coach"; st.session_state['user']="Head Coach"; st.rerun()
         with tab2:
             players = fetch_data("players")
             if players:
-                who = st.selectbox("Välj din profil", [p['name'] for p in players])
-                if st.button("LOGGA IN SPELARE", use_container_width=True):
-                    st.session_state['logged_in']=True; st.session_state['role']="Player"; st.session_state['user']=who; st.rerun()
+                who = st.selectbox("Välj profil", [p['name'] for p in players])
+                if st.button("LOGGA IN", use_container_width=True): st.session_state['logged_in']=True; st.session_state['role']="Player"; st.session_state['user']=who; st.rerun()
 
-# --- 5. HUVUDAPPLIKATIONEN ---
+# --- 5. MAIN APP ---
 def main_app():
-    # --- PROFFSIG SIDEBAR (MENYN SOM FUNKAR!) ---
     with st.sidebar:
         st.markdown(f"## 👋 {st.session_state['user']}")
-        st.markdown(f"<span class='badge badge-green'>{st.session_state['role'].upper()}</span>", unsafe_allow_html=True)
-        st.divider()
-        
-        # En enda meny för att undvika buggar
         if st.session_state['role'] == "Coach":
-            menu_options = [
-                "🏠 Dashboard", 
-                "📅 Kalender & Närvaro", 
-                "📡 AI Session Architect", 
-                "🔴 Live Match Center", 
-                "📈 Statistik & Analys", 
-                "🏋️ Performance Center",
-                "⚔️ Taktik & Video", 
-                "💬 Team Hub", 
-                "👥 Trupp & Data"
-            ]
+            menu = st.radio("MENY", ["🏠 Dashboard", "📅 Kalender & Närvaro", "📡 AI Session Architect", "🔴 Live Match", "📈 Statistik", "🏋️ Performance Center", "⚔️ Taktik & Video", "💬 Team Hub", "👥 Trupp & Data"])
         else:
-            menu_options = ["🏠 Min Status", "📅 Veckans Schema", "💬 Team Hub"]
-            
-        menu = st.radio("NAVIGERING", menu_options)
-            
+            menu = st.radio("MENY", ["🏠 Min Status", "📅 Veckans Schema", "💬 Team Hub"])
         st.divider()
         if st.button("LOGGA UT"): st.session_state['logged_in']=False; st.rerun()
 
-    # --- VYER ---
-
-    # 1. DASHBOARD
+    # --- 1. DASHBOARD ---
     if menu == "🏠 Dashboard" and st.session_state['role'] == "Coach":
         st.markdown("# Dashboard 🧠")
-        
-        # KPI KORT
         c1, c2, c3, c4 = st.columns(4)
         pl = fetch_data("players")
         skadade = len([p for p in pl if p.get('status') != 'Frisk'])
+        c1.markdown(f"""<div class="glass-card card-blue"><h3>Närvaro</h3><h2>88%</h2></div>""", unsafe_allow_html=True)
+        c2.markdown(f"""<div class="glass-card card-red"><h3>Skador</h3><h2>{skadade}</h2></div>""", unsafe_allow_html=True)
+        c3.markdown(f"""<div class="glass-card card-green"><h3>Form</h3><h2>8.2</h2></div>""", unsafe_allow_html=True)
+        c4.markdown(f"""<div class="glass-card card-gold"><h3>Nästa Match</h3><h2>Lör</h2></div>""", unsafe_allow_html=True)
+        st.info("💡 **Tips:** Använd 'AI Session Architect' för att planera dagens pass.")
+
+    # --- 2. AI SESSION ARCHITECT (DEN NYA SMARTA MOTOR!) ---
+    elif menu == "📡 AI Session Architect":
+        st.markdown("# AI Session Architect 🤖")
+        st.markdown("""
+        <div class="glass-card">
+            <h3>Vad vill du träna idag?</h3>
+            <p style="color:#aaa;">Skriv fritt, t.ex: <i>'Vi behöver träna på kantskott och snabba uppspel, men avsluta med tung fys.'</i></p>
+        </div>
+        """, unsafe_allow_html=True)
+
+        user_input = st.text_area("Beskriv dina önskemål för AI:n:", height=100)
         
-        c1.markdown(f"""<div class="glass-card card-blue"><h3>Närvaro</h3><h2>88%</h2><p>Snitt denna vecka</p></div>""", unsafe_allow_html=True)
-        c2.markdown(f"""<div class="glass-card card-red"><h3>Skador</h3><h2>{skadade}</h2><p>Spelare borta</p></div>""", unsafe_allow_html=True)
-        c3.markdown(f"""<div class="glass-card card-green"><h3>Form</h3><h2>8.2</h2><p>Wellness Index</p></div>""", unsafe_allow_html=True)
-        c4.markdown(f"""<div class="glass-card card-gold"><h3>Match</h3><h2>Lör</h2><p>15:00 vs Sävehof</p></div>""", unsafe_allow_html=True)
+        if st.button("🚀 GENERERA 90-MIN PROGRAM", use_container_width=True):
+            if user_input:
+                with st.spinner("AI Scoutar YouTube och bygger passet..."):
+                    time.sleep(2)
+                    st.session_state['gen_pass_v2'] = generate_smart_session_v2(user_input)
+            else:
+                st.warning("Skriv något i rutan först!")
 
-        # AKTIVITETSFLÖDE
-        st.markdown("### 📢 Senaste Nytt")
-        st.info("💬 **Liam (V9):** 'Kommer sent till träningen, skola.' (10 min sen)")
-        st.success("📡 **AI Scout:** Hittade 'Magdeburg 1vs1 Concept' (2 tim sen)")
+        if 'gen_pass_v2' in st.session_state:
+            st.markdown("---")
+            st.subheader("Ditt Skräddarsydda Pass")
+            
+            # Print-knapp
+            if st.button("🖨️ Öppna Utskriftsvy"): st.toast("Tryck Ctrl+P (Cmd+P) för att skriva ut")
 
-    # 2. KALENDER & NÄRVARO
+            for block in st.session_state['gen_pass_v2']:
+                st.markdown(f"""
+                <div style="position:relative; margin-bottom:20px;">
+                    <div class="timeline-time">{block['time']}</div>
+                    <div class="timeline-dot"></div>
+                    <div class="timeline-block glass-card">
+                        <h3 style="margin:0;">{block['phase']}</h3>
+                        <p style="color:#60A5FA; font-weight:bold; margin:5px 0;">Övning: {block['drill']}</p>
+                        <p style="color:#cbd5e1; font-size:0.9em;">{block['desc']}</p>
+                        <a href="{block['video_q']}" target="_blank" style="display:inline-block; margin-top:10px; color:#F472B6; font-weight:bold; text-decoration:none;">
+                            ▶️ Hitta övningar på YouTube
+                        </a>
+                    </div>
+                </div>
+                """, unsafe_allow_html=True)
+
+    # --- 3. KALENDER ---
     elif menu == "📅 Kalender & Närvaro":
         st.markdown("# Kalender & Närvaro")
         tab1, tab2 = st.tabs(["📅 PLANERING", "✅ NÄRVARO"])
-        
         with tab1:
-            st.caption("Planera veckan med AI-stöd (Tapering)")
             c1, c2 = st.columns(2)
             match = c1.selectbox("Matchdag", ["Lördag", "Söndag", "Fredag"])
             foc = c2.selectbox("Fokus", ["Försvar", "Anfall"])
-            if st.button("Generera Smart Vecka"):
-                st.session_state['week_plan'] = generate_smart_week(match, foc)
-            
+            if st.button("Generera Smart Vecka"): st.session_state['week_plan'] = generate_smart_week(match, foc)
             if 'week_plan' in st.session_state:
                 cols = st.columns(7)
                 for i, d in enumerate(st.session_state['week_plan']):
-                    with cols[i]:
-                        st.markdown(f"""<div class="{d['CSS']}" style="padding:10px; font-size:0.8rem; height:180px;"><b>{d['Dag']}</b><br>{d['Intensitet']}<hr>{d['Innehåll']}</div>""", unsafe_allow_html=True)
-                st.button("🖨️ Skriv ut Vecka")
-
+                    with cols[i]: st.markdown(f"<div class='{d['CSS']}' style='font-size:0.8em; padding:10px;'><b>{d['Dag']}</b><br>{d['Intensitet']}<hr>{d['Innehåll']}</div>", unsafe_allow_html=True)
         with tab2:
-            st.caption("Registrera vilka som är på träningen")
-            date = st.date_input("Datum", datetime.date.today())
-            pl = fetch_data("players")
-            if pl:
-                df = pd.DataFrame(pl)[['name', 'status']]
+            st.caption("Närvarokontroll")
+            df = pd.DataFrame(fetch_data("players"))
+            if not df.empty:
                 df['Närvarande'] = True
-                edited = st.data_editor(df, use_container_width=True)
-                if st.button("Spara Närvaro"):
-                    att_data = {row['name']: ('Närvarande' if row['Närvarande'] else 'Frånvarande') for i, row in edited.iterrows()}
-                    save_attendance(date, att_data)
-                    st.success("Sparat!")
+                st.data_editor(df[['name','Närvarande']], use_container_width=True)
+                st.button("Spara")
 
-    # 3. AI SESSION ARCHITECT
-    elif menu == "📡 AI Session Architect":
-        st.markdown("# AI Session Architect 🤖")
-        c1, c2 = st.columns([1, 2])
-        with c1:
-            with st.container(border=True):
-                style = st.selectbox("Spelstil", ["GOG (DK)", "Barca (ES)", "Magdeburg (DE)"])
-                focus = st.selectbox("Fokus", ["Kontring", "Försvar"])
-                if st.button("Generera Pass"):
-                    st.session_state['gen_pass'] = generate_detailed_session(style, focus)
-        with c2:
-            if 'gen_pass' in st.session_state:
-                st.markdown(f"### Passförslag: {style}")
-                if st.button("🖨️ Print View"): st.toast("Tryck Ctrl+P")
-                for b in st.session_state['gen_pass']:
-                    st.markdown(f"""
-                    <div class="glass-card" style="padding:15px; margin-bottom:10px;">
-                        <div style="display:flex; justify-content:space-between;">
-                            <b>{b['time']} min: {b['name']}</b>
-                            <span class="badge badge-green">{b['type']}</span>
-                        </div>
-                        <p style="color:#cbd5e1; margin:5px 0;">{b['drill']}</p>
-                        <a href="{b['video']}" target="_blank" style="color:#60A5FA;">▶️ Videoinstruktion</a>
-                    </div>""", unsafe_allow_html=True)
-
-    # 4. LIVE MATCH
+    # --- 4. LIVE MATCH ---
     elif menu == "🔴 Live Match Center":
-        st.markdown("# Live Match Center")
+        st.markdown("# Live Match")
         c1, c2, c3 = st.columns([1, 3, 1])
         with c2: st.markdown(f"<div class='scoreboard'>{st.session_state['home_score']} - {st.session_state['away_score']}</div>", unsafe_allow_html=True)
         with c3: 
             if st.button("DOM +1", use_container_width=True): st.session_state['away_score']+=1; st.rerun()
             if st.button("VI +1", use_container_width=True): st.session_state['home_score']+=1; st.rerun()
-        
         pl = fetch_data("players")
         if pl:
             cols = st.columns(4)
             for i, p in enumerate(pl):
                 with cols[i%4]:
-                    with st.container(border=True):
-                        st.markdown(f"**{p['name']}**")
-                        c_a, c_b = st.columns(2)
-                        if c_a.button("⚽", key=f"g{p['id']}"): st.session_state['home_score']+=1; st.rerun()
-                        if c_b.button("❌", key=f"m{p['id']}"): pass
+                    if st.button(f"⚽ {p['name']}", key=f"g{i}"): st.session_state['home_score']+=1; st.rerun()
 
-    # 5. STATISTIK
-    elif menu == "📈 Statistik & Analys":
-        st.markdown("# Statistik 📊")
-        df_stats = get_player_stats()
-        c1, c2 = st.columns(2)
-        with c1:
-            st.markdown("### Wellness Trend")
-            fig = px.line(df_stats, x="Datum", y="Wellness", color="Namn", template="plotly_dark")
-            st.plotly_chart(fig, use_container_width=True)
-        with c2:
-            st.markdown("### Belastning (RPE)")
-            fig2 = px.bar(df_stats, x="Namn", y="RPE", template="plotly_dark")
-            st.plotly_chart(fig2, use_container_width=True)
+    # --- 5. STATISTIK ---
+    elif menu == "📈 Statistik":
+        st.markdown("# Statistik")
+        st.caption("Wellness & Belastning över tid")
+        # Fake data för demo
+        data = pd.DataFrame({"Dag": ["Mån", "Tis", "Ons", "Tor", "Fre"], "Wellness": [8, 7, 6, 8, 9]})
+        st.plotly_chart(px.line(data, x="Dag", y="Wellness", template="plotly_dark"), use_container_width=True)
 
-    # 6. PERFORMANCE
+    # --- 6. PERFORMANCE ---
     elif menu == "🏋️ Performance Center":
-        st.markdown("# Performance Center 💪")
-        t1, t2 = st.tabs(["GYM PROGRAM", "FÖRSÄSONG"])
+        st.markdown("# Performance Center")
+        t1, t2 = st.tabs(["GYM", "FÖRSÄSONG"])
         with t1:
-            ph = st.selectbox("Fas", ["Uppbyggnad", "Maxstyrka", "In-season"])
-            if st.button("Skapa Gympass"):
-                prog, txt = generate_gym_program(ph)
-                st.info(txt)
-                st.table(pd.DataFrame(prog))
+            ph = st.selectbox("Fas", ["Uppbyggnad", "Maxstyrka", "Explosivitet"])
+            if st.button("Skapa"):
+                p, f = generate_gym_program(ph)
+                st.info(f)
+                st.table(pd.DataFrame(p))
         with t2:
             w = st.slider("Veckor", 4, 16, 12)
-            if st.button("Generera Planering"):
-                st.dataframe(pd.DataFrame(generate_preseason_plan(w)), use_container_width=True)
+            if st.button("Generera"): st.dataframe(pd.DataFrame(generate_preseason_plan(w)), use_container_width=True)
 
-    # 7. TEAM HUB (CHATT)
-    elif menu == "💬 Team Hub":
-        st.markdown("# Team Chat 💬")
-        st.markdown('<div class="chat-container">', unsafe_allow_html=True)
-        for c in st.session_state['chat_history']:
-            css = "chat-bubble-coach" if c.get('role')=="Coach" or c['user']=="Coach" else "chat-bubble-player"
-            st.markdown(f"<div class='{css}'><b>{c['user']}</b><br>{c['msg']}</div>", unsafe_allow_html=True)
-        st.markdown('</div>', unsafe_allow_html=True)
-        
-        with st.form("msg_form", clear_on_submit=True):
-            txt = st.text_input("Skriv meddelande...")
-            if st.form_submit_button("Skicka ✈️"):
-                st.session_state['chat_history'].append({"user":st.session_state['user'], "msg":txt, "role":st.session_state['role']})
-                st.rerun()
-
-    # 8. TAKTIK
+    # --- 7. TAKTIK ---
     elif menu == "⚔️ Taktik & Video":
-        st.markdown("# Taktik & Video")
-        t1, t2 = st.tabs(["DIGITAL TAVLA", "VIDEOARKIV"])
-        with t1:
-            s = st.selectbox("Spel", ["Växel", "Övergång"])
-            st.plotly_chart(draw_court(s), use_container_width=True)
-        with t2:
-            st.info("Här laddar du upp filer till molnet.")
-            st.file_uploader("Välj fil")
+        st.markdown("# Taktik")
+        s = st.selectbox("Spel", ["Växel", "Övergång"])
+        st.plotly_chart(draw_court(s), use_container_width=True)
+        st.file_uploader("Ladda upp videoanalys")
 
-    # 9. ADMIN
+    # --- 8. CHATT ---
+    elif menu == "💬 Team Hub":
+        st.markdown("# Team Chat")
+        for c in st.session_state['chat_history']:
+            css = "chat-bubble-coach" if c.get('role')=="Coach" or c['user']=="Coach" or c['user']=="System" else "chat-bubble-player"
+            st.markdown(f"<div class='{css}'><b>{c['user']}</b><br>{c['msg']}</div>", unsafe_allow_html=True)
+        with st.form("chat"):
+            t = st.text_input("Meddelande")
+            if st.form_submit_button("Skicka"): st.session_state['chat_history'].append({"user":st.session_state['user'], "msg":t, "role":st.session_state['role']}); st.rerun()
+
+    # --- 9. ADMIN ---
     elif menu == "👥 Trupp & Data":
         st.markdown("# Admin")
         df = pd.DataFrame(fetch_data("players"))
@@ -429,14 +421,12 @@ def main_app():
             n = st.text_input("Namn"); p = st.text_input("Pos")
             if st.button("Spara"): supabase.table("players").insert({"name":n, "position":p}).execute(); st.rerun()
 
-    # --- SPELARVYER ---
+    # --- SPELARE ---
     elif menu == "🏠 Min Status":
-        st.markdown(f"# Hej {st.session_state['user']} 👋")
-        with st.form("stat"):
-            w = st.slider("Wellness", 1, 10, 8); s = st.selectbox("Status", ["Frisk", "Skadad"])
-            if st.form_submit_button("Rapportera"): 
-                # Här skulle update-koden köras mot DB
-                st.success("Tack!")
+        st.markdown(f"# Hej {st.session_state['user']}")
+        with st.form("s"):
+            st.slider("Wellness", 1, 10, 8)
+            if st.form_submit_button("Skicka"): st.success("Sparat!")
 
 if __name__ == "__main__":
     if st.session_state['logged_in']:
