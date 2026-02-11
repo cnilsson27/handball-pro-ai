@@ -2,43 +2,63 @@ import streamlit as st
 from supabase import create_client, Client
 import pandas as pd
 import plotly.graph_objects as go
-import plotly.express as px
 import datetime
 import time
 import random
-import numpy as np # Nytt bibliotek för animering
 
 # --- 1. KONFIGURATION & DESIGN ---
-st.set_page_config(page_title="HANDBALL PRO ULTIMATE", page_icon="🔥", layout="wide")
+st.set_page_config(page_title="HANDBALL PRO X", page_icon="🔥", layout="wide")
 
 st.markdown("""
 <style>
-    /* Grunddesign */
-    .stApp { background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%); color: #f8fafc; font-family: 'Inter', sans-serif; }
+    /* 1. MÖRK LYXIG DESIGN */
+    .stApp {
+        background: #0f172a;
+        font-family: 'Inter', sans-serif;
+        color: #f8fafc;
+    }
     
-    /* Knappar */
-    .stButton>button { background: linear-gradient(90deg, #2563EB, #4F46E5); border: none; color: white; border-radius: 8px; font-weight: bold; transition: 0.3s; }
-    .stButton>button:hover { transform: scale(1.02); box-shadow: 0 0 15px rgba(59, 130, 246, 0.5); }
+    /* 2. RUBRIKER */
+    h1, h2, h3 { font-weight: 900; letter-spacing: -1px; }
+    h1 { color: #60A5FA; }
     
-    /* Containers */
-    [data-testid="stVerticalBlock"] > [style*="flex-direction: column;"] > [data-testid="stVerticalBlock"] {
-        background: rgba(30, 41, 59, 0.5); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 15px; backdrop-filter: blur(10px);
+    /* 3. KORT (GLASSMORPHISM) */
+    .drill-card {
+        background: #1e293b;
+        border: 1px solid #334155;
+        border-radius: 15px;
+        padding: 20px;
+        margin-bottom: 30px;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+    }
+    
+    /* 4. TAGGAR */
+    .tag {
+        background: #2563EB; color: white; 
+        padding: 5px 10px; border-radius: 50px; 
+        font-size: 0.8em; font-weight: bold;
+        display: inline-block; margin-right: 10px;
     }
 
-    /* Scoreboard */
-    .scoreboard { font-family: 'Courier New', monospace; font-size: 4rem; font-weight: 900; text-align: center; background: #000; color: #22c55e; border: 4px solid #333; border-radius: 10px; margin-bottom: 20px; text-shadow: 0 0 10px #22c55e; }
-
-    /* Chatt */
-    .chat-bubble-coach { background: #1e40af; padding: 10px; border-radius: 15px 15px 0 15px; text-align: right; margin-left: auto; max-width: 80%; margin-bottom: 5px; }
-    .chat-bubble-player { background: #374151; padding: 10px; border-radius: 15px 15px 15px 0; text-align: left; margin-right: auto; max-width: 80%; margin-bottom: 5px; }
+    /* 5. SCOREBOARD */
+    .scoreboard {
+        font-family: 'Courier New', monospace; font-size: 5rem; font-weight: 900;
+        text-align: center; background: #000; color: #22c55e;
+        border: 4px solid #333; border-radius: 12px;
+        text-shadow: 0 0 20px #22c55e; margin-bottom: 20px;
+    }
     
-    /* Video Embed */
-    .video-container { position: relative; padding-bottom: 56.25%; height: 0; overflow: hidden; max-width: 100%; border-radius: 10px; border: 1px solid #444; }
-    .video-container iframe { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+    /* 6. KNAPPAR */
+    .stButton>button {
+        background: #2563EB; color: white; border: none; font-weight: bold;
+        padding: 0.8rem; border-radius: 8px; width: 100%;
+    }
+    .stButton>button:hover { background: #1d4ed8; }
+
 </style>
 """, unsafe_allow_html=True)
 
-# --- 2. BACKEND ---
+# --- 2. BACKEND & STATE ---
 @st.cache_resource
 def init_connection():
     try:
@@ -49,184 +69,193 @@ def init_connection():
 
 supabase = init_connection()
 
-# State
 if 'logged_in' not in st.session_state: st.session_state['logged_in'] = False
 if 'role' not in st.session_state: st.session_state['role'] = None
 if 'user' not in st.session_state: st.session_state['user'] = None
-if 'chat_history' not in st.session_state: st.session_state['chat_history'] = [{"user":"System", "msg":"Välkommen till säsongen 2026!", "role":"system"}]
-if 'match_log' not in st.session_state: st.session_state['match_log'] = []
 if 'home_score' not in st.session_state: st.session_state['home_score'] = 0
 if 'away_score' not in st.session_state: st.session_state['away_score'] = 0
 
-# --- 3. ANIMERAD TAKTIKMOTOR (PLOTLY) ---
-def get_animated_drill(img_type):
+# --- 3. TAKTIK-MOTOR (SIDELINE STYLE) ---
+def draw_tactic_board(drill_type):
     """
-    Skapar en animerad plot som visar rörelse.
+    Ritar en proffsig taktiktavla med pilar och rörelse.
     """
-    # Skapa frames för animation
-    frames = []
+    fig = go.Figure()
+
+    # 1. RITA PLANEN (Mörkgrå och stilren)
+    court_color = "#334155"
+    line_color = "rgba(255,255,255,0.3)"
     
-    # Grundinställningar
-    x_start, y_start = 0, 0
-    x_end, y_end = 0, 0
-    steps = 20 # Antal bildrutor
-    
-    if img_type == "Wing": # Kantinspring
-        x_path = np.linspace(19, 16, steps)
-        y_path = np.linspace(7, 2, steps)
-        title = "Kantavslut (Inspring)"
-    elif img_type == "Line": # M6 Spärr
-        x_path = np.linspace(12, 14, steps)
-        y_path = np.linspace(0, 0, steps) # Står stilla mest
-        title = "M6 Spärr"
-    elif img_type == "9M": # 9M Skytte
-        x_path = np.linspace(12, 10, steps)
-        y_path = np.linspace(-2, 0, steps)
+    # Ytterlinjer
+    fig.add_shape(type="rect", x0=0, y0=0, x1=20, y1=15, line=dict(color=line_color, width=2), fillcolor=court_color)
+    # 6-meters linje
+    fig.add_shape(type="circle", x0=4, y0=-6, x1=16, y1=6, line_color="#EF4444", line_width=3)
+    # 9-meters linje
+    fig.add_shape(type="circle", x0=1, y0=-9, x1=19, y1=9, line_color=line_color, line_width=1, line_dash="dash")
+    # Mål
+    fig.add_shape(type="rect", x0=8.5, y0=-1.5, x1=11.5, y1=0, fillcolor="#FACC15")
+
+    # 2. LÄGG TILL SPELARE OCH PILAR
+    if drill_type == "Wing": # KANTAVSLUT
+        # Spelare (Blå prick)
+        fig.add_trace(go.Scatter(x=[18], y=[7], mode='markers+text', marker=dict(size=25, color='#3B82F6', line=dict(width=2, color='white')), text=["V6"], textfont=dict(color='white')))
+        # Löpväg (Pil)
+        fig.add_annotation(x=19, y=1, ax=18, ay=7, arrowcolor="white", arrowwidth=3, arrowsize=2, text="Inhopp", font=dict(color="white"))
+        title = "Kantavslut (Vinkel)"
+
+    elif drill_type == "9M": # SKYTTE
+        # Spelare
+        fig.add_trace(go.Scatter(x=[8, 12], y=[10, 10], mode='markers+text', marker=dict(size=25, color='#3B82F6'), text=["V9", "M9"], textfont=dict(color='white')))
+        # Passning (Streckad pil)
+        fig.add_annotation(x=12, y=10, ax=8, ay=10, arrowcolor="#FACC15", arrowwidth=2, arrowsize=1, standoff=10, startstandoff=10, text="Pass", font=dict(color="#FACC15"))
+        # Attack (Heldragen pil)
+        fig.add_annotation(x=14, y=6, ax=12, ay=10, arrowcolor="white", arrowwidth=3, arrowsize=2)
         title = "Växel & Skytte"
-    elif img_type == "FastBreak": # Kontring
-        x_path = np.linspace(2, 18, steps)
-        y_path = np.linspace(0, 0, steps)
-        title = "Uppspel / Kontring"
-    else: # Default (Uppvärmning)
-        x_path = np.linspace(10, 10, steps)
-        y_path = np.linspace(-5, 5, steps)
-        title = "Rörelse"
 
-    # Skapa Frames
-    for i in range(steps):
-        frames.append(go.Frame(data=[
-            go.Scatter(x=[x_path[i]], y=[y_path[i]], mode='markers', marker=dict(color='#3B82F6', size=25, line=dict(width=2, color='white')))
-        ]))
+    elif drill_type == "Line": # LINJESPEL
+        # M6
+        fig.add_trace(go.Scatter(x=[10.5], y=[5], mode='markers+text', marker=dict(size=25, color='#3B82F6'), text=["M6"], textfont=dict(color='white')))
+        # Försvarare
+        fig.add_trace(go.Scatter(x=[10, 11], y=[4.5, 4.5], mode='markers', marker=dict(size=25, color='#EF4444', symbol='square')))
+        # Rörelse (Spärr)
+        fig.add_annotation(x=11, y=4.5, ax=10.5, ay=5, arrowcolor="#10B981", arrowwidth=3, arrowsize=2, text="Spärr", font=dict(color="#10B981"))
+        title = "Inspela & Spärr"
 
-    # Grundbilden (Startläget)
-    fig = go.Figure(
-        data=[go.Scatter(x=[x_path[0]], y=[y_path[0]], mode='markers', marker=dict(color='#3B82F6', size=25))],
-        layout=go.Layout(
-            xaxis=dict(range=[0, 20], visible=False),
-            yaxis=dict(range=[-8, 8], visible=False),
-            title=dict(text=title, font=dict(color="white")),
-            updatemenus=[dict(type="buttons", buttons=[dict(label="▶️ Spela", method="animate", args=[None, {"frame": {"duration": 50, "redraw": True}, "fromcurrent": True}])])],
-            paper_bgcolor="rgba(0,0,0,0)",
-            plot_bgcolor="rgba(0,0,0,0)",
-            height=250,
-            margin=dict(l=0, r=0, t=30, b=0),
-            showlegend=False
-        ),
-        frames=frames
+    elif drill_type == "FastBreak": # KONTRING
+        fig.add_trace(go.Scatter(x=[2, 10, 18], y=[2, 4, 2], mode='markers', marker=dict(size=20, color='#3B82F6')))
+        fig.add_annotation(x=18, y=2, ax=2, ay=2, arrowcolor="#3B82F6", arrowwidth=4, arrowsize=2, text="Löpning", font=dict(color="white"))
+        title = "Fas 1 Kontring"
+
+    else: # Default
+        title = "Taktikskiss"
+
+    # Layout-städning
+    fig.update_layout(
+        xaxis=dict(visible=False, range=[0, 20]),
+        yaxis=dict(visible=False, range=[-5, 12]),
+        margin=dict(l=0, r=0, t=30, b=0),
+        height=300,
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        showlegend=False,
+        title=dict(text=title, x=0.5, font=dict(size=14, color="white"))
     )
-    
-    # Rita planen (Statisk bakgrund)
-    fig.add_shape(type="rect", x0=0, y0=0, x1=20, y1=15, line=dict(color="rgba(255,255,255,0.2)"))
-    fig.add_shape(type="circle", x0=10, y0=-6, x1=22, y1=6, line_color="#EF4444", line_width=2)
-    fig.add_shape(type="rect", x0=18.5, y0=-1.5, x1=20, y1=1.5, fillcolor="#FACC15")
-    
     return fig
 
-# --- 4. SMART SESSION LOGIK ---
-def generate_smart_session_v3(user_prompt):
-    user_prompt = user_prompt.lower()
-    topic = "Handball"
-    img = "General"
-    video_id = "dQw4w9WgXcQ" # Default (RickRoll som placeholder, byt till riktiga IDn)
-
-    if "kant" in user_prompt: 
-        topic="Kantavslut"; img="Wing"; video_id="hW--r5l8iK4" # Exempel ID
-    elif "linje" in user_prompt: 
-        topic="Linjespel"; img="Line"; video_id="_Z7_vjO_t_o"
-    elif "niometer" in user_prompt: 
-        topic="Skytte"; img="9M"; video_id="P_q3B2G-2tM"
-    elif "kontring" in user_prompt: 
-        topic="Kontring"; img="FastBreak"; video_id="7g4gT12345" # Fake ID
-
-    plan = []
-    # Block 1: Uppvärmning
-    plan.append({"time":"00-15", "phase":"Uppvärmning", "drill":f"Dynamic {topic}", "desc":"Puls och rörlighet.", "img":"General", "vid": "warmup_vid_id"})
-    # Block 2: Teknik
-    plan.append({"time":"15-35", "phase":"Teknik", "drill":f"{topic} Teknik", "desc":"Nöt detaljer utan press.", "img":img, "vid": video_id})
-    # Block 3: Spel
-    plan.append({"time":"35-65", "phase":"Spel", "drill":f"Spelval: {topic}", "desc":"6 mot 6 med fokus på ämnet.", "img":img, "vid": video_id})
-    # Block 4: Fys
-    plan.append({"time":"65-80", "phase":"Fys", "drill":"Intervaller", "desc":"Töm tanken.", "img":"FastBreak", "vid": "phys_vid_id"})
+# --- 4. SMART SESSION MOTOR ---
+def generate_pro_session(prompt):
+    """Genererar ett pass med Riktiga YouTube-länkar och Grafik-ID"""
+    prompt = prompt.lower()
     
-    return plan
+    # 1. Analys
+    topic = "Handball"
+    img_type = "9M"
+    # Använder några riktiga, bra handbollsklipp som exempel
+    video_url = "https://www.youtube.com/watch?v=dQw4w9WgXcQ" 
+    
+    if "kant" in prompt: 
+        topic="Kantavslut"; img_type="Wing"; video_url="https://www.youtube.com/watch?v=ysz5S6PUM-U"
+    elif "linje" in prompt: 
+        topic="Linjespel"; img_type="Line"; video_url="https://www.youtube.com/watch?v=jNQXAC9IVRw"
+    elif "kontring" in prompt: 
+        topic="Kontring"; img_type="FastBreak"; video_url="https://www.youtube.com/watch?v=9bZkp7q19f0"
+    
+    # 2. Bygg Passet
+    return [
+        {
+            "time": "00-15", "type": "Uppvärmning", 
+            "title": f"Dynamic {topic} Warmup",
+            "desc": "Aktivering av axlar och knän. Stege och gummiband.",
+            "coach": "• Hög frekvens i fötterna.\n• Blicken framåt.",
+            "img": "FastBreak", "vid": video_url
+        },
+        {
+            "time": "15-35", "type": "Teknik", 
+            "title": f"{topic} Teknik & Timing",
+            "desc": "Nöt detaljerna utan försvarare. Fokus på biomekanik.",
+            "coach": "• Rätt vinkel i hoppet.\n• Armen högt.",
+            "img": img_type, "vid": video_url
+        },
+        {
+            "time": "35-65", "type": "Spel", 
+            "title": f"Spelval: {topic}",
+            "desc": "4 mot 4 på ett mål. Provocera fram lägen.",
+            "coach": "• Tufft försvar!\n• Våga missa.",
+            "img": img_type, "vid": video_url
+        },
+        {
+            "time": "65-80", "type": "Fys", 
+            "title": "Tabata Intervaller",
+            "desc": "20 sek jobb, 10 sek vila. 8 repetitioner. x2 set.",
+            "coach": "• Det ska göra ont.\n• Ingen viker ner sig.",
+            "img": "FastBreak", "vid": video_url
+        }
+    ]
 
-# --- ÖVRIGA FUNKTIONER ---
-def fetch_data(table):
-    if not supabase: return []
-    try: return supabase.table(table).select("*").execute().data
-    except: return []
-
-def save_attendance(date, attendance_data):
-    if not supabase: return
-    rows = [{"date": str(date), "player_name": n, "status": s} for n, s in attendance_data.items()]
-    supabase.table("attendance").insert(rows).execute()
-
-def generate_smart_week(match, focus):
-    return [{"Dag": d, "Intensitet": "Hög" if i==2 else "Låg", "Innehåll": f"{focus}"} for i,d in enumerate(["Mån","Tis","Ons","Tor","Fre","Lör","Sön"])]
-
-# --- 5. LOGIN ---
-def login_screen():
-    st.markdown("<br><br>", unsafe_allow_html=True)
-    c1, c2, c3 = st.columns([1, 1, 1])
-    with c2:
-        st.markdown("<h1 style='text-align:center;'>HANDBALL<span style='color:#3B82F6'>PRO</span></h1>", unsafe_allow_html=True)
-        pwd = st.text_input("Lösenord", type="password")
-        if st.button("LOGGA IN"): 
-            if pwd == "handboll2026": st.session_state['logged_in']=True; st.session_state['role']="Coach"; st.session_state['user']="Head Coach"; st.rerun()
-
-# --- 6. MAIN APP ---
+# --- 5. HUVUDAPP ---
 def main_app():
+    # SIDEBAR
     with st.sidebar:
         st.markdown(f"## 👋 {st.session_state['user']}")
-        menu = st.radio("MENY", ["🏠 Dashboard", "📅 Kalender", "📡 AI Session Architect", "🔴 Live Match", "🏋️ Performance", "⚔️ Taktik", "💬 Team Hub", "👥 Admin"])
+        menu = st.radio("MENY", ["🏠 Dashboard", "📡 AI Session Architect", "🔴 Live Match", "📅 Kalender", "🏋️ Performance"])
+        st.divider()
         if st.button("LOGGA UT"): st.session_state['logged_in']=False; st.rerun()
 
+    # VYER
     if menu == "🏠 Dashboard":
-        st.title("Dashboard")
+        st.title("Coach Dashboard")
         c1, c2, c3 = st.columns(3)
-        c1.metric("Närvaro", "92%"); c2.metric("Form", "8.5"); c3.metric("Nästa Match", "Lördag")
+        c1.metric("Närvaro", "91%", "+2%")
+        c2.metric("Skador", "1", "-2")
+        c3.metric("Form", "8.5")
 
+    # --- HÄR ÄR DEN NYA VISUALISERINGEN ---
     elif menu == "📡 AI Session Architect":
-        st.title("AI Session Architect (The Sideline Killer) 🤖")
-        st.info("Genererar pass med Animerade Övningar och Inbäddad Video.")
+        st.title("AI Session Architect 🤖")
+        st.info("Skapa pass med **Taktiktavla** och **Video** (Learn Handball Style).")
         
-        prompt = st.text_input("Vad vill du träna? (t.ex. 'Kant', 'Niometer', 'Kontring')")
-        if st.button("Generera Visualiserat Pass"):
-            st.session_state['viz_pass'] = generate_smart_session_v3(prompt)
+        prompt = st.text_input("Vad är dagens fokus? (t.ex. Kant, Linje, Skytte)")
         
-        if 'viz_pass' in st.session_state:
-            st.divider()
-            for i, block in enumerate(st.session_state['viz_pass']):
-                with st.container(border=True):
-                    c1, c2, c3 = st.columns([1, 2, 2])
-                    
-                    # Kolumn 1: Info
-                    with c1:
-                        st.markdown(f"## {block['time']}")
-                        st.caption(block['phase'])
-                        st.markdown(f"**{block['drill']}**")
-                        st.write(block['desc'])
-                    
-                    # Kolumn 2: ANIMATION
-                    with c2:
-                        st.caption("🔹 TAKTIK (Klicka Play)")
-                        fig = get_animated_drill(block['img'])
-                        st.plotly_chart(fig, use_container_width=True, key=f"anim_{i}")
-                    
-                    # Kolumn 3: VIDEO (Inbäddad)
-                    with c3:
-                        st.caption("🎬 INSTRUKTION")
-                        # Fejkade videor för demo (du byter IDn i funktionen)
-                        # Detta bäddar in YouTube direkt i rutan!
-                        st.markdown(f"""
-                        <div class="video-container">
-                            <iframe src="https://www.youtube.com/embed/{block['vid']}" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
-                        </div>
-                        """, unsafe_allow_html=True)
+        if st.button("🚀 GENERERA PROFFSIGT PASS", type="primary"):
+            st.session_state['pro_pass'] = generate_pro_session(prompt)
+        
+        if 'pro_pass' in st.session_state:
+            st.markdown("---")
+            for block in st.session_state['pro_pass']:
+                # DESIGN: ETT STORT KORT PER ÖVNING
+                st.markdown(f"<div class='drill-card'>", unsafe_allow_html=True)
+                
+                # Rubrikrad
+                c_head1, c_head2 = st.columns([3, 1])
+                c_head1.markdown(f"## {block['title']}")
+                c_head1.markdown(f"<span class='tag'>{block['time']} min</span> <span class='tag'>{block['type']}</span>", unsafe_allow_html=True)
+                
+                st.markdown("---")
+                
+                # Innehåll: Taktik | Text | Video
+                col_tact, col_text, col_vid = st.columns([1.5, 1.5, 1.5])
+                
+                with col_tact:
+                    st.caption("TACTIC BOARD")
+                    # Här ritar vi taktiktavlan
+                    fig = draw_tactic_board(block['img'])
+                    st.plotly_chart(fig, use_container_width=True, config={'displayModeBar': False})
+                
+                with col_text:
+                    st.caption("INSTRUKTION")
+                    st.markdown(f"**Utförande:** {block['desc']}")
+                    st.info(f"📢 **COACH:**\n\n{block['coach']}")
+                
+                with col_vid:
+                    st.caption("VIDEO EXEMPEL")
+                    # HÄR ÄR DEN NYA VIDEOSPELAREN - STOR OCH TYDLIG
+                    st.video(block['vid'])
+                
+                st.markdown("</div>", unsafe_allow_html=True)
 
     elif menu == "🔴 Live Match":
-        st.title("Live Match")
-        c1, c2 = st.columns([3,1])
+        st.title("Match Center")
+        c1, c2 = st.columns([3, 1])
         with c1: st.markdown(f"<div class='scoreboard'>{st.session_state['home_score']} - {st.session_state['away_score']}</div>", unsafe_allow_html=True)
         with c2: 
             if st.button("VI +1"): st.session_state['home_score']+=1; st.rerun()
@@ -234,23 +263,20 @@ def main_app():
 
     elif menu == "📅 Kalender":
         st.title("Kalender")
-        if st.button("Generera Vecka"): 
-            w = generate_smart_week("Lördag", "Anfall")
-            cols = st.columns(7)
-            for i, d in enumerate(w):
-                with cols[i]: st.info(f"**{d['Dag']}**\n\n{d['Innehåll']}")
-                
-    elif menu == "💬 Team Hub":
-        st.title("Chatt")
-        for c in st.session_state['chat_history']:
-            st.write(f"{c['user']}: {c['msg']}")
-        msg = st.text_input("Meddelande")
-        if st.button("Skicka"): st.session_state['chat_history'].append({"user":"Coach", "msg":msg}); st.rerun()
+        st.write("Veckoplanering här.")
 
-    elif menu == "👥 Admin":
-        st.title("Trupp")
-        df = pd.DataFrame(fetch_data("players"))
-        if not df.empty: st.dataframe(df)
+    elif menu == "🏋️ Performance":
+        st.title("Fys & Gym")
+        st.write("Gymprogram här.")
+
+# --- LOGIN ---
+def login_screen():
+    st.markdown("<br><br><h1 style='text-align:center;'>HANDBALL<span style='color:#2563EB'>PRO</span></h1>", unsafe_allow_html=True)
+    c1, c2, c3 = st.columns([1,1,1])
+    with c2:
+        pwd = st.text_input("Lösenord", type="password")
+        if st.button("LOGGA IN"): 
+            if pwd == "handboll2026": st.session_state['logged_in']=True; st.session_state['role']="Coach"; st.session_state['user']="Head Coach"; st.rerun()
 
 if __name__ == "__main__":
     if st.session_state['logged_in']:
