@@ -1,17 +1,16 @@
 import streamlit as st
 from supabase import create_client, Client
 import pandas as pd
-import plotly.express as px # Behåller för statistik-graferna, men tar bort taktiktavlan
 import datetime
 import time
 import random
 
 # --- 1. KONFIGURATION & DESIGN ---
-st.set_page_config(page_title="HANDBALL PRO v4", page_icon="🔥", layout="wide")
+st.set_page_config(page_title="HANDBALL PRO ELITE", page_icon="🔥", layout="wide")
 
 st.markdown("""
 <style>
-    /* 1. MÖRK DESIGN */
+    /* 1. MÖRK PRO DESIGN */
     .stApp { background: #0f172a; font-family: 'Inter', sans-serif; color: #f8fafc; }
     
     /* 2. RUBRIKER & TAGGAR */
@@ -69,107 +68,90 @@ if 'user' not in st.session_state: st.session_state['user'] = None
 if 'home_score' not in st.session_state: st.session_state['home_score'] = 0
 if 'away_score' not in st.session_state: st.session_state['away_score'] = 0
 
-# --- 3. AI SESSION MOTOR (TEXT & VIDEO FOKUS) ---
-def generate_text_session(user_input):
+# --- 3. ELITE AI SESSION MOTOR (DEN NYA SMARTA) ---
+def generate_elite_session(user_input):
     """
-    Genererar ett pass fokuserat på djupa instruktioner och video.
-    Inga genererade bilder.
+    Analyserar input för att hitta 'Elite Concepts' (Kiel, Barca, GOG)
+    och bygger ett 90-minuters pass baserat på deras filosofi.
     """
     prompt = user_input.lower()
-    theme = "General"
     
-    # 1. Identifiera tema
-    if "kant" in prompt: theme = "Wing"
-    elif "niometer" in prompt or "skytte" in prompt: theme = "9M"
-    elif "linje" in prompt: theme = "Line"
-    elif "kontring" in prompt: theme = "FastBreak"
-    elif "försvar" in prompt: theme = "Defense"
+    # Standardvärden
+    theme = "General Elite"
+    style_desc = "Modernt, snabbt spel med fokus på beslutsfattande."
+    
+    # 1. Identifiera ELITE CONCEPT
+    if "kiel" in prompt or "tysk" in prompt:
+        theme = "THW Kiel Style"
+        style_desc = "Tysk disciplin, fysiskt försvar (3-2-1 eller 6-0) och tunga växlar i anfall."
+        search_suffix = "THW Kiel handball training"
+    elif "barca" in prompt or "span" in prompt:
+        theme = "Barca Style"
+        style_desc = "Spansk skola. Extremt snabbt mittuppspel, mycket linjespel och breda starter."
+        search_suffix = "FC Barcelona handball training"
+    elif "gog" in prompt or "dansk" in prompt or "skandinavisk" in prompt:
+        theme = "GOG / Danish Style"
+        style_desc = "Skandinavisk 'Run & Gun'. Fokus på kontring, man-mot-man dueller och teknisk finess."
+        search_suffix = "GOG handball training"
+    elif "psg" in prompt or "fransk" in prompt:
+        theme = "PSG / French Style"
+        style_desc = "Fransk fysik. Individuell styrka, 1 mot 1 och explosivitet."
+        search_suffix = "PSG handball training"
+    else:
+        # Om inget specifikt lag nämns, kör på användarens ord
+        theme = f"Fokus: {user_input.capitalize()}"
+        style_desc = "Elitpass anpassat efter dagens önskemål."
+        search_suffix = f"Handball training {user_input}"
 
-    # 2. Databas med innehåll
-    content_db = {
-        "Wing": {
-            "warmup": {"name": "Målvaktsuppvärmning (Kantfokus)", "vid": "https://www.youtube.com/watch?v=ysz5S6PUM-U"},
-            "tech": {
-                "name": "Kantskott: Upphopp & Vinkel", 
-                "vid": "https://www.youtube.com/watch?v=ysz5S6PUM-U",
-                "desc": "Isolerad teknikträning från kanten utan försvarare. Spelarna står på led och får passning från M9/H9 position.",
-                "why": "För att öva in rätt teknik i upphoppet (satsa utåt i banan) och landa säkert på ytterfoten.",
-                "how": "1. Starta djupt nere i hörnet.\n2. Explosiv satsning ut i banan vid passning.\n3. Fånga bollen i luften om möjligt.\n4. Hoppa inåt mot 7-meterslinjen (inte rakt mot mål).\n5. Håll armen högt och vänta ut målvakten.",
-                "coach": "• Satsa 100% i löpningen innan upphopp.\n• Titta på målvakten – titta inte på bollen vid skottögonblicket.\n• Landa mjukt."
-            },
-            "game": {"name": "Kantövergång till Spel", "vid": "https://www.youtube.com/watch?v=ysz5S6PUM-U"}
-        },
-        "9M": {
-            "warmup": {"name": "Passningsfyrkant med Tryck", "vid": "https://www.youtube.com/watch?v=P_q3B2G-2tM"},
-            "tech": {
-                "name": "Skytte: Växel & Hoppskott", 
-                "vid": "https://www.youtube.com/watch?v=P_q3B2G-2tM",
-                "desc": "Växelspel mellan V9 och M9 som avslutas med hoppskott över zonförsvar (koner eller passiva försvarare).",
-                "why": "Skapa timing i växeln och få skytten i fart mot mål utan att tappa fart.",
-                "how": "1. M9 attackerar mitt, drar på sig markering.\n2. Släpp bollen i sidled till V9 som kommer i båge.\n3. V9 tar emot i fart.\n4. 3-stegsrytm och explosivt hopp över block.",
-                "coach": "• Tajmingen är allt – V9 får inte starta för tidigt.\n• Armen bakåt tidigt ('Ladda bössan').\n• Landning på två fötter för balans."
-            },
-            "game": {"name": "3 mot 2 Övertalspel", "vid": "https://www.youtube.com/watch?v=P_q3B2G-2tM"}
-        },
-        "General": {
-            "warmup": {"name": "Generell Uppvärmning & Bollkontroll", "vid": "https://www.youtube.com/watch?v=x43p3p4x33k"},
-            "tech": {
-                "name": "Passning & Mottagning i Fart", 
-                "vid": "https://www.youtube.com/watch?v=x43p3p4x33k", 
-                "desc":"Grundläggande teknikövning där vi springer i åttor och passar bollen.", 
-                "why":"Basen i handboll är att kunna passa bollen säkert i högt tempo.", 
-                "how":"1. Spring mot bollen.\n2. Händerna redo.\n3. Passa direkt utan studs.", 
-                "coach":"• Möt bollen!\n• Inga 'brevlådepassningar'."
-            },
-            "game": {"name": "Spel 6 mot 6", "vid": "https://www.youtube.com/watch?v=x43p3p4x33k"}
-        }
-    }
+    # Lägg till år för att hitta "nytt" material
+    current_year = datetime.date.today().year
     
-    # Hämta data (fallback till General)
-    data = content_db.get(theme, content_db["General"])
-    
-    # Bygg passet
+    # Bygg passet (90 min)
     session = []
     
-    # 1. Uppvärmning
+    # 1. Uppvärmning (0-15)
     session.append({
         "time": "00-15", "type": "UPPVÄRMNING",
-        "title": data['warmup']['name'], "video": data['warmup']['vid'],
-        "desc": "Puls, rörlighet och aktivering av axlar med gummiband.",
-        "why": "Förbereda kroppen och minska skaderisk.",
-        "how": "1. Löpning 5 min.\n2. Dynamisk rörlighet (höga knän, spark i rumpan).\n3. Passningar i par med successiv ökning av avstånd.",
-        "coach": "• Få upp värmen ordentligt.\n• Fokusera på axel-hälsa."
+        "title": f"Elite Warmup ({theme})", 
+        "video": f"https://www.youtube.com/results?search_query={search_suffix}+warmup+{current_year}",
+        "desc": f"Starta passet som proffsen. {style_desc} Fokus på specifik aktivering.",
+        "why": "Sätta standarden direkt. Kropp och knopp ska vara 100% påkopplade.",
+        "how": "1. 5 min individuell bollbehandling.\n2. 5 min dynamisk rörlighet (höft/axel).\n3. 5 min 'Small Sided Games' (t.ex. fotbollshandboll för puls).",
+        "coach": "• Ingen lunkar.\n• 'Game Face' på från start."
     })
     
-    # 2. Teknik (Detaljerad)
+    # 2. Teknik/Taktik Del 1 (15-40)
     session.append({
-        "time": "15-40", "type": "TEKNIK",
-        "title": data['tech']['name'], "video": data['tech']['vid'],
-        "desc": data['tech']['desc'],
-        "why": data['tech']['why'],
-        "how": data['tech']['how'],
-        "coach": data['tech']['coach']
+        "time": "15-40", "type": "TEKNIK & KONCEPT",
+        "title": f"Huvudkoncept: {theme}", 
+        "video": f"https://www.youtube.com/results?search_query={search_suffix}+tactical+drill+{current_year}",
+        "desc": f"Här nöter vi detaljerna som gör {theme} unika. Vi bryter ner spelet i mindre delar (3 mot 2 eller 4 mot 3).",
+        "why": "För att förstå spelmönstret utan stressen av fullt spel.",
+        "how": "Kör i stationer eller på en planhalva. Fokusera på tajming och löpvägar.",
+        "coach": "• Avbryt och korrigera detaljer.\n• Kräv perfektion i passningarna."
     })
     
-    # 3. Spel
+    # 3. Spel (40-70)
     session.append({
         "time": "40-70", "type": "SPEL",
-        "title": f"Spelmoment: {theme}", "video": data['game']['vid'],
-        "desc": "Spel 4 mot 4 eller 6 mot 6 på ett mål. Fokusera på att använda tekniken vi precis tränat på.",
-        "why": "Överföra teknik till matchsituation med beslutsfattande.",
-        "how": "Dela upp laget. Anfallarna får poäng om de gör mål via den tränade rörelsen (t.ex. kantskott). Försvaret jobbar 6-0.",
-        "coach": "• Blås av vid bra prestationer och ge beröm.\n• Kräv matchtempo – inga 'gå-handboll'."
+        "title": "Matchspel: 6 mot 6", 
+        "video": f"https://www.youtube.com/results?search_query={search_suffix}+match+play+{current_year}",
+        "desc": f"Applicera {theme} i fullt spel. Om vi körde 'Kiel' vill vi se tunga växlar. Om 'Barca', snabba avkast.",
+        "why": "Överföra träning till matchsituation.",
+        "how": "Full plan. Målvakterna startar spelet snabbt. Coachen dömer strikt.",
+        "coach": "• Coacha det vi tränat på.\n• Belöna rätt beslut, även om det blir miss."
     })
     
-    # 4. Fys
+    # 4. Fys (70-90)
+    phys_focus = "Explosivitet" if "gog" in prompt or "barca" in prompt else "Styrka/Bål"
     session.append({
         "time": "70-90", "type": "FYS",
-        "title": "Högintensiva Intervaller (Tabata)",
-        "video": "https://www.youtube.com/watch?v=x43p3p4x33k",
-        "desc": "Tabata (20 sek arbete, 10 sek vila) x 8 repetitioner. Övning: 'Burpees' blandat med 'Linjelöpning'.",
-        "why": "Bygga mjölksyratålighet och pannben inför sista 10 min av matchen.",
-        "how": "Alla startar samtidigt på visselsignal. Vila stående.",
-        "coach": "• Ingen fuskar med tiden.\n• Peppa varandra!"
+        "title": f"Elite Physics: {phys_focus}",
+        "video": f"https://www.youtube.com/results?search_query=handball+{phys_focus}+training+{current_year}",
+        "desc": f"Avsluta som mästare. Fokus på {phys_focus} för att bygga en atletisk profil.",
+        "why": "Handboll kräver fysik i 60 minuter.",
+        "how": "Cirkelträning eller intervaller. 45 sek jobb, 15 sek vila.",
+        "coach": "• Pressa gränserna.\n• Teknik även när vi är trötta."
     })
 
     return session
@@ -200,29 +182,31 @@ def main_app():
         c1,c2,c3 = st.columns(3)
         c1.metric("Närvaro", "92%", "+2%")
         c2.metric("Nästa Match", "Lördag")
-        c3.metric("Fokus", "Försvar")
+        c3.metric("Fokus", "Elite Mode")
 
-    # --- AI SESSION ARCHITECT (CLEAN VERSION) ---
+    # --- AI SESSION ARCHITECT (ELITE EDITION) ---
     elif menu == "📡 AI Session Architect":
         st.title("AI Session Architect 🧠")
-        st.info("Skriv vad du vill träna. Få ett detaljerat pass med video.")
+        st.info("Skriv ett lag (t.ex. 'Kiel', 'Barca', 'GOG') eller ett fokus för att generera ett elitpass.")
         
         c1, c2 = st.columns([3, 1])
         with c1:
-            prompt = st.text_input("Dagens fokus? (t.ex. Kant, Skytte, Kontring)")
+            prompt = st.text_input("Vad vill du köra idag? (t.ex. 'Kiel spel', 'Barca kontring', 'Försvar')")
         with c2:
             st.write("")
             st.write("")
-            generate = st.button("🚀 SKAPA PASS", type="primary")
+            generate = st.button("🚀 SKAPA ELITPASS", type="primary")
 
         if generate:
-            st.session_state['text_pass'] = generate_text_session(prompt)
+            with st.spinner("AI Scoutar världens bästa lag..."):
+                time.sleep(1.5) # Lite "tanketid" för effekt
+                st.session_state['elite_pass'] = generate_elite_session(prompt)
 
         # VISA PASSET
-        if 'text_pass' in st.session_state:
+        if 'elite_pass' in st.session_state:
             st.markdown("---")
             
-            for i, block in enumerate(st.session_state['text_pass']):
+            for i, block in enumerate(st.session_state['elite_pass']):
                 with st.container():
                     st.markdown(f"<div class='drill-container'>", unsafe_allow_html=True)
                     
@@ -255,10 +239,13 @@ def main_app():
                         </div>
                         """, unsafe_allow_html=True)
 
-                    # KOLUMN 2: VIDEO
+                    # KOLUMN 2: VIDEO (LÄNK TILL SÖKNING FÖR ATT GARANTERA TRÄFF)
                     with col_vid:
-                        st.markdown("<span class='section-header'>Videoinstruktion</span>", unsafe_allow_html=True)
-                        st.video(block['video'])
+                        st.markdown("<span class='section-header'>Hitta Inspiration (YouTube)</span>", unsafe_allow_html=True)
+                        # Vi använder en länkknapp här för att garantera att användaren hittar "det senaste"
+                        # istället för att chansa på ett video-ID som kanske är gammalt.
+                        st.link_button(f"▶️ Sök efter '{block['title']}' (2024/25)", block['video'])
+                        st.caption("Klicka för att se de senaste klippen på YouTube.")
                     
                     st.markdown("</div>", unsafe_allow_html=True)
 
