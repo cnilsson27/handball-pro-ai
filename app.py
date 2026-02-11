@@ -9,7 +9,7 @@ import random
 import json
 
 # --- 1. KONFIGURATION & DESIGN ---
-st.set_page_config(page_title="HANDBALL PRO ULTIMATE", page_icon="🔥", layout="wide")
+st.set_page_config(page_title="HANDBALL PRO VISUAL", page_icon="🔥", layout="wide")
 
 st.markdown("""
 <style>
@@ -85,18 +85,32 @@ if 'match_log' not in st.session_state: st.session_state['match_log'] = []
 if 'home_score' not in st.session_state: st.session_state['home_score'] = 0
 if 'away_score' not in st.session_state: st.session_state['away_score'] = 0
 
-# --- 3. LOGIK: AI SESSION ARCHITECT (SMARTARE) ---
+# --- 3. LOGIK: AI SESSION ARCHITECT (NU MED SYFTE & BILD-TYP) ---
 def generate_smart_session_v2(user_prompt):
     user_prompt = user_prompt.lower()
     
     # Identifiera Ämne
     topic = "Handball General"
-    if "kant" in user_prompt or "v6" in user_prompt or "h6" in user_prompt: topic = "Wing Shooting"
-    elif "m6" in user_prompt or "linje" in user_prompt: topic = "Pivot Play"
-    elif "niometer" in user_prompt or "skytte" in user_prompt: topic = "Backcourt Shooting"
-    elif "kontring" in user_prompt: topic = "Fast Break"
-    elif "försvar" in user_prompt: topic = "Aggressive Defense"
-    elif "målvakt" in user_prompt: topic = "Goalkeeper"
+    img_type = "FullCourt" # Standardbild
+    
+    if "kant" in user_prompt or "v6" in user_prompt or "h6" in user_prompt: 
+        topic = "Wing Shooting"
+        img_type = "Wing"
+    elif "m6" in user_prompt or "linje" in user_prompt: 
+        topic = "Pivot Play"
+        img_type = "Line"
+    elif "niometer" in user_prompt or "skytte" in user_prompt: 
+        topic = "Backcourt Shooting"
+        img_type = "9M"
+    elif "kontring" in user_prompt: 
+        topic = "Fast Break"
+        img_type = "FastBreak"
+    elif "försvar" in user_prompt: 
+        topic = "Aggressive Defense"
+        img_type = "Defense"
+    elif "målvakt" in user_prompt: 
+        topic = "Goalkeeper"
+        img_type = "Goal"
     
     # Bygg Passet (5 Block)
     plan = []
@@ -105,8 +119,10 @@ def generate_smart_session_v2(user_prompt):
     plan.append({
         "time": "00-15", "phase": "Uppvärmning", 
         "drill": f"Dynamic Warmup ({topic})",
-        "desc": "Börja med generell cirkulation i 5 minuter. Gå över till dynamisk rörlighet (höft, axlar). Avsluta med grenspecifik aktivering med gummiband eller stege för att få igång fötterna.",
-        "coaching": "• Noggrannhet i rörelserna.\n• Öka pulsen successivt.\n• Fokusera på skadeförebyggande.",
+        "desc": "Börja med generell cirkulation. Gå över till dynamisk rörlighet. Avsluta med grenspecifik aktivering.",
+        "why": "Förbereda senor och muskler för hög belastning och minska skaderisken.",
+        "coaching": "• Noggrannhet i rörelserna.\n• Öka pulsen successivt.",
+        "img": "Warmup", # Bildtyp
         "video_q": f"handball dynamic warmup {topic}"
     })
     
@@ -114,8 +130,10 @@ def generate_smart_session_v2(user_prompt):
     plan.append({
         "time": "15-35", "phase": "Teknik & Detalj", 
         "drill": f"{topic} Technical Drills",
-        "desc": f"Isolerad teknikträning för {topic}. Ingen press från försvarare till en början. Fokusera på biomekanik, korrekt fotarbete och timing i rörelsen. Gör många repetitioner.",
-        "coaching": "• Rätt armföring och fotarbete.\n• Hög koncentration varje repetition.\n• Ge individuell feedback.",
+        "desc": f"Isolerad teknikträning för {topic}. Ingen press från försvarare till en början.",
+        "why": "Nöta in korrekt rörelsemönster så att det sitter i ryggmärgen under stress.",
+        "coaching": "• Rätt armföring och fotarbete.\n• Hög koncentration.",
+        "img": img_type, # Anpassad bild
         "video_q": f"handball technical training {topic} drills"
     })
     
@@ -123,8 +141,10 @@ def generate_smart_session_v2(user_prompt):
     plan.append({
         "time": "35-65", "phase": "Huvudmoment (Spel)", 
         "drill": f"Concept Play: {topic}",
-        "desc": f"Applicera tekniken i spelmoment, t.ex. 4 mot 4 eller 6 mot 6 på ett mål. {user_prompt.capitalize()}. Provocera fram situationer där spelarna tvingas använda {topic}.",
-        "coaching": "• Stanna spelet vid bra aktioner (positiv förstärkning).\n• Kräv matchtempo.\n• Acceptera tekniska fel, men inte felbeslut.",
+        "desc": f"Applicera tekniken i spelmoment 4mot4 eller 6mot6. {user_prompt.capitalize()}.",
+        "why": "Lära er fatta rätt beslut i matchliknande situationer och högt tempo.",
+        "coaching": "• Stanna spelet vid bra aktioner.\n• Kräv matchtempo.",
+        "img": "FullCourt", # Helplan
         "video_q": f"handball tactical training {topic}"
     })
     
@@ -133,8 +153,10 @@ def generate_smart_session_v2(user_prompt):
     plan.append({
         "time": "65-80", "phase": "Fys & Puls", 
         "drill": f"High Intensity {phys_type}",
-        "desc": "Korta intensiva intervaller (t.ex. Tabata 20s/10s eller Idioten). Syftet är att tömma tanken, bygga mental styrka och förbättra återhämtningsförmågan.",
-        "coaching": "• Ingen teknik, bara vilja.\n• Peppa varandra högljutt.\n• Ingen får ge upp.",
+        "desc": "Korta intensiva intervaller (t.ex. Tabata eller Idioten).",
+        "why": "Bygga pannben och orka hålla fokus sista 10 minuterna av matchen.",
+        "coaching": "• Ingen teknik, bara vilja.\n• Peppa varandra.",
+        "img": "Phys", # Fysbild
         "video_q": f"handball {phys_type} drill intervals"
     })
     
@@ -142,12 +164,77 @@ def generate_smart_session_v2(user_prompt):
     plan.append({
         "time": "80-90", "phase": "Avslut", 
         "drill": "Samling & Nedvarvning",
-        "desc": "Kort stretching, rörlighet och sammanfattning av passet. Ge feedback till gruppen.",
-        "coaching": "• Positivt avslut.\n• Påminn om nästa träning.",
+        "desc": "Kort stretching och sammanfattning av passet.",
+        "why": "Sänka pulsen och reflektera över vad vi lärt oss.",
+        "coaching": "• Positivt avslut.",
+        "img": "Warmup",
         "video_q": "handball team cooldown"
     })
     
     return plan
+
+# --- BILD-GENERATOR (RITAR SMÅ TAKTIKBILDER) ---
+def get_drill_diagram(img_type):
+    """Skapar en liten taktisk skiss baserat på övningstyp"""
+    fig = go.Figure()
+    
+    # Rita Planen (Halvplan för de flesta)
+    fig.add_shape(type="rect", x0=0, y0=0, x1=20, y1=15, line=dict(color="rgba(255,255,255,0.2)", width=2)) # Ytterlinje
+    fig.add_shape(type="circle", x0=10, y0=-6, x1=22, y1=6, line_color="#EF4444", line_width=2) # 6m (Simulerad)
+    fig.add_shape(type="circle", x0=8, y0=-8, x1=24, y1=8, line_color="white", line_width=1, line_dash="dash") # 9m
+    fig.add_shape(type="rect", x0=18.5, y0=-1.5, x1=20, y1=1.5, fillcolor="#FACC15") # Mål
+    
+    # Lägg till spelare beroende på typ
+    if img_type == "Wing":
+        # Fokus på kanten
+        fig.add_trace(go.Scatter(x=[18, 16], y=[7, 5], mode='markers', marker=dict(size=15, color='#3B82F6'), name="Anfall"))
+        fig.add_annotation(x=19, y=1, ax=18, ay=7, arrowcolor="white", arrowwidth=2) # Pil mot mål
+        title = "Kantavslut / Vinkel"
+        
+    elif img_type == "Line":
+        # Fokus på linjen
+        fig.add_trace(go.Scatter(x=[16, 14], y=[0, 2], mode='markers', marker=dict(size=15, color='#3B82F6'), name="M6"))
+        fig.add_trace(go.Scatter(x=[15], y=[0.5], mode='markers', marker=dict(size=15, color='#EF4444'), name="Försvar"))
+        title = "Linjespel / Spärr"
+
+    elif img_type == "9M":
+        # Skytte utifrån
+        fig.add_trace(go.Scatter(x=[10, 10, 10], y=[-4, 0, 4], mode='markers', marker=dict(size=15, color='#3B82F6')))
+        fig.add_annotation(x=18, y=0, ax=10, ay=0, arrowcolor="white", arrowwidth=2)
+        title = "Skytte 9M"
+
+    elif img_type == "Defense":
+        # 6-0 Uppställning
+        y_pos = [-5, -3, -1, 1, 3, 5]
+        fig.add_trace(go.Scatter(x=[15]*6, y=y_pos, mode='markers', marker=dict(size=15, color='#EF4444')))
+        title = "Försvar (6-0)"
+
+    elif img_type == "FastBreak":
+        # Pilar framåt
+        fig.add_trace(go.Scatter(x=[2, 8, 14], y=[0, 2, -2], mode='markers', marker=dict(size=15, color='#3B82F6')))
+        fig.add_annotation(x=18, y=0, ax=2, ay=0, arrowcolor="#10B981", arrowwidth=3)
+        title = "Kontring / Uppspel"
+        
+    elif img_type == "Phys":
+        # Koner
+        fig.add_trace(go.Scatter(x=[5, 10, 15], y=[0, 0, 0], mode='markers', marker=dict(symbol='triangle-up', size=20, color='#F59E0B')))
+        title = "Fys / Löpning"
+        
+    else:
+        # Uppvärmning / General
+        title = "Övningsyta"
+
+    fig.update_layout(
+        xaxis=dict(visible=False, range=[0,20]), 
+        yaxis=dict(visible=False, range=[-8,8]), 
+        height=180, width=250, # Liten bild
+        margin=dict(l=0,r=0,t=25,b=0), 
+        paper_bgcolor="rgba(0,0,0,0)", 
+        plot_bgcolor="rgba(0,0,0,0)",
+        title=dict(text=title, font=dict(color="white", size=12), x=0.5),
+        showlegend=False
+    )
+    return fig
 
 # --- ÖVRIGA FUNKTIONER ---
 def fetch_data(table):
@@ -247,16 +334,16 @@ def main_app():
         c3.metric("Form", "8.2")
         c4.metric("Nästa Match", "Lör")
 
-    # --- 2. AI SESSION ARCHITECT (HÄR ÄR FIXEN) ---
+    # --- 2. AI SESSION ARCHITECT (NU MED BILDER OCH SYFTE) ---
     elif menu == "📡 AI Session Architect":
         st.markdown("# AI Session Architect 🤖")
-        st.info("Skriv vad du vill träna nedan, så skapar AI ett detaljerat pass åt dig.")
+        st.info("Skriv vad du vill träna nedan. AI skapar ett pass med SYFTE, BILD och VIDEO.")
 
-        user_input = st.text_area("Beskriv dina önskemål (t.ex. 'Försvar och Kontring'):", height=100)
+        user_input = st.text_area("Beskriv dina önskemål:", height=100)
         
         if st.button("🚀 GENERERA 90-MIN PROGRAM", type="primary", use_container_width=True):
             if user_input:
-                with st.spinner("Analyserar... Bygger pass..."):
+                with st.spinner("Analyserar... Ritar taktiktavlor..."):
                     time.sleep(1)
                     st.session_state['gen_pass_v2'] = generate_smart_session_v2(user_input)
             else:
@@ -264,31 +351,38 @@ def main_app():
 
         if 'gen_pass_v2' in st.session_state:
             st.divider()
-            st.subheader("Ditt Pass")
             
-            if st.button("🖨️ Öppna Utskriftsvy (Ctrl+P)"): st.toast("Tryck Ctrl+P")
+            if st.button("🖨️ Utskriftsvy (Ctrl+P)"): st.toast("Tryck Ctrl+P")
 
-            # HÄR ANVÄNDER VI STREAMLIT CONTAINERS ISTÄLLET FÖR HTML (SÄKERT)
             for block in st.session_state['gen_pass_v2']:
                 yt_search = block['video_q'].replace(" ", "+")
                 yt_url = f"https://www.youtube.com/results?search_query={yt_search}"
                 
                 with st.container(border=True):
-                    c1, c2 = st.columns([1, 4])
+                    # Kolumnlayout: Tid/Fas | BILD | Detaljer
+                    c1, c2, c3 = st.columns([1, 2, 4])
+                    
                     with c1:
                         st.markdown(f"## {block['time']}")
-                        st.caption("minuter")
+                        st.caption("min")
                         st.markdown(f"**{block['phase']}**")
+                    
                     with c2:
+                        # HÄR RITAS BILDEN UPP!
+                        fig = get_drill_diagram(block['img'])
+                        st.plotly_chart(fig, config={'displayModeBar': False}, use_container_width=True)
+
+                    with c3:
                         st.subheader(block['drill'])
-                        # HÄR ÄR BESKRIVNINGEN!
-                        st.markdown(f"📝 **Utförande:** {block['desc']}")
                         
-                        # Coaching ruta
+                        # NY SEKTION: SYFTE (The Why)
+                        st.markdown(f"💡 **VARFÖR? (Syfte):**")
+                        st.caption(f"{block['why']}")
+                        
+                        st.markdown(f"📝 **UTFÖRANDE:** {block['desc']}")
                         st.info(f"📢 **COACHING POINTS:**\n\n{block['coaching']}")
                         
-                        # Youtube knapp
-                        st.link_button("▶️ Se övning på YouTube", yt_url)
+                        st.link_button("▶️ Se Videoexempel", yt_url)
 
     # --- 3. KALENDER ---
     elif menu == "📅 Kalender & Närvaro":
