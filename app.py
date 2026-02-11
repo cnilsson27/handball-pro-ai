@@ -25,8 +25,8 @@ st.markdown("""
 @st.cache_resource
 def init_connection():
     try:
-        url = st.secrets["supabase"]["https://zdymfyyubggmqwrkysrk.supabase.com"]
-        key = st.secrets["supabase"]["sb_publishable_IblFqkUn9rIqC50rzIMGnA_ysrNYS8P"]
+        url = st.secrets["supabase"]["url"]
+        key = st.secrets["supabase"]["key"]
         return create_client(url, key)
     except:
         st.error("Kunde inte koppla till databasen. Har du skapat .streamlit/secrets.toml?")
