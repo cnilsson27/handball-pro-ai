@@ -122,14 +122,11 @@ def fetch_data(table):
     try: return supabase.table(table).select("*").execute().data
     except: return []
 
-# --- AI SESSION ARCHITECT (HÄR ÄR FIXEN) ---
+# --- AI SESSION ARCHITECT (SMART MOTOR) ---
 def generate_smart_session_v2(user_prompt):
-    """
-    PRO VERSION: Genererar detaljerade instruktioner, coach-tips och YouTube-sökord.
-    """
     user_prompt = user_prompt.lower()
     
-    # 1. Identifiera Fokus
+    # Identifiera Fokus
     topic = "Handball General"
     if "kant" in user_prompt or "v6" in user_prompt or "h6" in user_prompt: topic = "Wing Shooting"
     elif "m6" in user_prompt or "linje" in user_prompt: topic = "Pivot Play"
@@ -138,10 +135,9 @@ def generate_smart_session_v2(user_prompt):
     elif "försvar" in user_prompt: topic = "Aggressive Defense"
     elif "målvakt" in user_prompt: topic = "Goalkeeper"
     
-    # 2. Bygg Passet (90 min)
+    # Bygg Passet
     plan = []
     
-    # Uppvärmning
     plan.append({
         "time": "00-15", "phase": "Uppvärmning & Aktivering",
         "drill": f"Dynamic Warmup ({topic})",
@@ -150,7 +146,6 @@ def generate_smart_session_v2(user_prompt):
         "video_q": f"handball dynamic warmup {topic}"
     })
     
-    # Teknik
     plan.append({
         "time": "15-35", "phase": "Teknik & Detaljer",
         "drill": f"{topic} Technical Drills",
@@ -159,7 +154,6 @@ def generate_smart_session_v2(user_prompt):
         "video_q": f"handball technical training {topic} drills"
     })
     
-    # Huvudmoment
     plan.append({
         "time": "35-65", "phase": "Huvudmoment (Spel)",
         "drill": f"Concept Play: {topic}",
@@ -168,7 +162,6 @@ def generate_smart_session_v2(user_prompt):
         "video_q": f"handball tactical training {topic}"
     })
     
-    # Fys
     phys_type = "Strength" if "styrka" in user_prompt else "Cardio"
     plan.append({
         "time": "65-80", "phase": "Fys & Puls",
@@ -178,7 +171,6 @@ def generate_smart_session_v2(user_prompt):
         "video_q": f"handball {phys_type} drill intervals"
     })
     
-    # Avslut
     plan.append({
         "time": "80-90", "phase": "Nedvarvning",
         "drill": "Samling",
@@ -189,7 +181,7 @@ def generate_smart_session_v2(user_prompt):
     
     return plan
 
-# --- ÖVRIGA FUNKTIONER (BEHÅLLDA) ---
+# --- ÖVRIGA FUNKTIONER ---
 def save_attendance(date, attendance_data):
     if not supabase: return
     rows = [{"date": str(date), "player_name": name, "status": status} for name, status in attendance_data.items()]
@@ -282,7 +274,7 @@ def main_app():
         c3.markdown(f"""<div class="glass-card card-green"><h3>Form</h3><h2>8.2</h2></div>""", unsafe_allow_html=True)
         c4.markdown(f"""<div class="glass-card card-gold"><h3>Nästa Match</h3><h2>Lör</h2></div>""", unsafe_allow_html=True)
 
-    # --- 2. AI SESSION ARCHITECT (HÄR ÄR DEN FIXADE RENDERINGEN) ---
+    # --- 2. AI SESSION ARCHITECT (KORRIGERAD VISNING) ---
     elif menu == "📡 AI Session Architect":
         st.markdown("# AI Session Architect 🤖")
         st.markdown("""
@@ -309,26 +301,30 @@ def main_app():
             if st.button("🖨️ Öppna Utskriftsvy"): st.toast("Tryck Ctrl+P")
 
             for block in st.session_state['gen_pass_v2']:
-                # Skapa HTML säkert utan att f-strings går sönder
-                search_q = block['video_q'].replace(" ", "+")
+                # Vi bygger strängen för URL här i Python för att undvika fel i f-string
+                yt_search = block['video_q'].replace(" ", "+")
+                yt_url = f"https://www.youtube.com/results?search_query={yt_search}"
                 
-                # HTML blocket
+                # Här använder vi en ren HTML-struktur som fungerar
                 st.markdown(f"""
-                <div style="background: rgba(30,41,59,0.7); border-radius: 12px; padding: 20px; margin-bottom: 20px; border-left: 5px solid #3B82F6;">
-                    <div style="display:flex; justify-content:space-between;">
-                        <h3 style="margin:0; color:white;">{block['phase']}</h3>
-                        <span style="background:#3B82F6; padding:4px 8px; border-radius:4px; color:white; font-size:0.8em;">{block['time']} min</span>
+                <div class="glass-card" style="border-left: 5px solid #3B82F6;">
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <h3 style="margin:0;">{block['phase']}</h3>
+                        <span style="background:#3B82F6; padding:4px 8px; border-radius:4px; font-weight:bold; font-size:0.8em;">{block['time']} min</span>
                     </div>
-                    <p style="font-weight:bold; color:#E2E8F0; margin-top:10px;">📌 {block['drill']}</p>
-                    <p style="color:#CBD5E1;">{block['desc']}</p>
                     
-                    <div style="background:rgba(0,0,0,0.3); padding:10px; border-radius:8px; border-left:3px solid #F59E0B; margin:10px 0;">
-                        <strong style="color:#F59E0B;">📢 COACHING POINTS:</strong><br>
-                        <span style="color:#94A3B8; white-space: pre-wrap;">{block['coaching']}</span>
+                    <h4 style="margin-top:10px; color:#60A5FA;">📌 {block['drill']}</h4>
+                    <p style="color:#e2e8f0; font-size:1.05em;">{block['desc']}</p>
+                    
+                    <div style="background:rgba(0,0,0,0.2); padding:10px; border-radius:8px; border-left:3px solid #F59E0B; margin:15px 0;">
+                        <b style="color:#F59E0B;">📢 COACHING POINTS:</b>
+                        <div style="color:#cbd5e1; white-space: pre-wrap; margin-top:5px;">{block['coaching']}</div>
                     </div>
-
-                    <a href="https://www.youtube.com/results?search_query={search_q}" target="_blank" style="text-decoration:none;">
-                        <div style="background:#EF4444; color:white; padding:10px; text-align:center; border-radius:8px; font-weight:bold;">▶️ SE PÅ YOUTUBE</div>
+                    
+                    <a href="{yt_url}" target="_blank" style="text-decoration:none;">
+                        <div style="background:#EF4444; color:white; padding:10px 20px; border-radius:8px; display:inline-block; font-weight:bold;">
+                            ▶️ SE PÅ YOUTUBE
+                        </div>
                     </a>
                 </div>
                 """, unsafe_allow_html=True)
