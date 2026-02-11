@@ -4,7 +4,7 @@ import time
 import random
 
 # --- 1. KONFIGURATION & DESIGN (CLEAN PRO) ---
-st.set_page_config(page_title="HANDBALL PRO v5", page_icon="🤾", layout="wide")
+st.set_page_config(page_title="HANDBALL PRO v5.1", page_icon="🤾", layout="wide")
 
 st.markdown("""
 <style>
@@ -24,6 +24,13 @@ st.markdown("""
         box-shadow: 0 4px 6px rgba(0,0,0,0.3);
     }
     
+    /* Block-design (Nytt för Blockträning) */
+    .block-card {
+        background: #0f172a;
+        border-left: 5px solid #10B981;
+        padding: 20px; margin-bottom: 15px; border-radius: 0 10px 10px 0;
+    }
+
     /* Taggar */
     .tag { background: #2563EB; color: white; padding: 4px 10px; border-radius: 4px; font-size: 0.8em; font-weight: bold; text-transform: uppercase; }
     
@@ -47,107 +54,126 @@ st.markdown("""
 
 # --- 2. STATE MANAGEMENT ---
 if 'logged_in' not in st.session_state: st.session_state['logged_in'] = False
-if 'role' not in st.session_state: st.session_state['role'] = None # 'Coach' eller 'Player'
+if 'role' not in st.session_state: st.session_state['role'] = None 
 if 'team_gym_program' not in st.session_state: st.session_state['team_gym_program'] = None
 if 'team_preseason' not in st.session_state: st.session_state['team_preseason'] = None
+if 'generated_block' not in st.session_state: st.session_state['generated_block'] = None # Ny state för block
 
-# --- 3. AI-LOGIK (FÖRSÄSONG & GYM) ---
+# --- 3. AI-LOGIK (FÖRSÄSONG, GYM & BLOCK) ---
 
 def generate_preseason(weeks, level, focus):
     """Genererar en periodisering för försäsongen."""
     plan = []
-    
-    # Fas-indelning
-    phase_1 = int(weeks * 0.4) # Grund
-    phase_2 = int(weeks * 0.4) # Specifik
-    phase_3 = weeks - phase_1 - phase_2 # Toppning
-    
+    phase_1 = int(weeks * 0.4) 
+    phase_2 = int(weeks * 0.4) 
+    phase_3 = weeks - phase_1 - phase_2 
     current_week = 1
     
-    # FAS 1: GRUND (Volym)
     for i in range(phase_1):
-        plan.append({
-            "Vecka": current_week, "Fas": "Grundträning (Volym)",
-            "Fokus": "Aerob kapacitet & Hypertrofi",
-            "Pass": "3x Löpning (Distans), 3x Gym (10-12 reps)",
-            "Intensitet": "Medel (Mängd)"
-        })
+        plan.append({"Vecka": current_week, "Fas": "Grundträning (Volym)", "Fokus": "Aerob & Hypertrofi", "Pass": "3x Löpning, 3x Gym"})
         current_week += 1
-        
-    # FAS 2: SPECIFIK (Kvalitet)
     for i in range(phase_2):
-        fys_type = "Intervaller (4 min)" if focus == "Kondition" else "Tung Styrka (1-5 reps)"
-        plan.append({
-            "Vecka": current_week, "Fas": "Specifik Förberedelse",
-            "Fokus": f"Handbollsfys & {focus}",
-            "Pass": f"2x {fys_type}, 2x Handboll, 2x Gym (Explosivt)",
-            "Intensitet": "Hög"
-        })
+        plan.append({"Vecka": current_week, "Fas": "Specifik Förberedelse", "Fokus": f"Handbollsfys & {focus}", "Pass": "2x Intervall, 2x Handboll, 2x Gym"})
         current_week += 1
-        
-    # FAS 3: TOPPNING (Match)
     for i in range(phase_3):
-        plan.append({
-            "Vecka": current_week, "Fas": "Toppning & Match",
-            "Fokus": "Snabbhet & Taktik",
-            "Pass": "4x Handboll, 1x Gym (Power), 1x Sprint",
-            "Intensitet": "Maximal (Korta pass)"
-        })
+        plan.append({"Vecka": current_week, "Fas": "Toppning", "Fokus": "Snabbhet & Taktik", "Pass": "4x Handboll, 1x Power"})
         current_week += 1
-        
     return plan
 
 def generate_gym_program(phase, days_per_week):
     """Genererar ett specifikt gympass."""
     program = []
-    
     if phase == "Uppbyggnad (Hypertrofi)":
-        reps = "3-4 x 8-12"
-        exercises = ["Knäböj (Bak)", "Bänkpress", "Rumänska Marklyft", "Militärpress", "Chins/Latsdrag", "Bålcirkel"]
-        notes = "Fokus på kontakt och muskelväxt. Vila 90 sek."
+        reps = "3-4 x 8-12"; ex = ["Knäböj", "Bänkpress", "Marklyft", "Militärpress", "Chins"]; notes = "Bygg massa."
     elif phase == "Maxstyrka":
-        reps = "5 x 3-5"
-        exercises = ["Tung Knäböj", "Marklyft", "Tung Bänkpress", "Pull-ups (Viktade)", "Frivändning (Teknik)"]
-        notes = "Tunga vikter. Fokus på nervsystemet. Vila 3-4 min."
+        reps = "5 x 3-5"; ex = ["Tung Knäböj", "Marklyft", "Tung Bänk", "Viktad Pull-up", "Frivändning"]; notes = "Nervsystem & Kraft."
     elif phase == "Explosivitet (Power)":
-        reps = "4 x 3-4"
-        exercises = ["Frivändning", "Boxhopp", "Kast med medicinboll", "Knäböj med upphopp", "Bänkpress (Kast)"]
-        notes = "Maximal fart i varje rep. Lätta vikter (40-60%)."
-    else: # Rehab/Prehab
-        reps = "3 x 15"
-        exercises = ["Enbensknäböj", "Gummiband Axel", "Draken", "Plankan", "Utfall"]
-        notes = "Kontroll och stabilitet."
-        
-    for ex in exercises:
-        program.append({"Övning": ex, "Set/Reps": reps, "Vila": "Enl. fas"})
-        
+        reps = "4 x 3-4"; ex = ["Frivändning", "Boxhopp", "Medicinboll", "Hoppböj", "Kast"]; notes = "Maximal fart."
+    else:
+        reps = "3 x 15"; ex = ["Enbensböj", "Gummiband Axel", "Plankan", "Utfall"]; notes = "Rehab & Kontroll."
+    for e in ex: program.append({"Övning": e, "Set/Reps": reps, "Vila": "Enl. fas"})
     return program, notes
 
 def generate_handball_session(focus):
-    """Den klassiska pass-generatorn (Text+Video)."""
-    # (Förenklad version av v4-motorn)
+    """Den klassiska pass-generatorn (90 min)."""
     focus = focus.lower()
     vid_url = "https://www.youtube.com/results?search_query=handball+"
-    
-    if "kant" in focus:
-        title = "Kantskott & Vinkel"; vid = vid_url + "wing+shooting"; why = "Öka effektiviteten från hörnet."
-        desc = "Teknikträning för V6/H6. Fokus på inhopp och landning."
-    elif "försvar" in focus:
-        title = "Försvar: Stöt & Säkra"; vid = vid_url + "defense+drills"; why = "Tuffare duellspel."
-        desc = "2 mot 2 övningar. Kommunikation är nyckeln."
-    elif "kontring" in focus:
-        title = "Fas 1 & 2 Kontring"; vid = vid_url + "fastbreak"; why = "Enkla mål."
-        desc = "Snabba uppspel från målvakt till kant."
-    else:
-        title = "Generellt Teknikpass"; vid = vid_url + "training"; why = "Grundläggande färdigheter."
-        desc = "Passningar, skott och fotarbete."
-        
+    if "kant" in focus: t="Kantskott"; d="Teknikträning V6/H6."; w="Öka effektivitet."; v="wing+shooting"
+    elif "försvar" in focus: t="Försvarssamarbete"; d="2 mot 2."; w="Stänga ytor."; v="defense+drills"
+    else: t="Teknik & Spel"; d="Grundläggande."; w="Repetition."; v="training"
     return [
-        {"time": "00-15", "part": "Uppvärmning", "drill": "Fotboll + Dynamisk Rörlighet", "vid": vid_url+"warmup"},
-        {"time": "15-45", "part": "Huvudmoment", "drill": title, "desc": desc, "why": why, "vid": vid},
-        {"time": "45-75", "part": "Spel", "drill": "Matchspel (Villkorat)", "vid": vid_url+"game"},
-        {"time": "75-90", "part": "Fys", "drill": "Bålstyrka & Skadeförebyggande", "vid": vid_url+"core"}
+        {"time": "00-15", "part": "Uppvärmning", "drill": "Fotboll + Rörlighet", "vid": vid_url+"warmup"},
+        {"time": "15-45", "part": "Huvudmoment", "drill": t, "desc": d, "why": w, "vid": vid_url+v},
+        {"time": "45-75", "part": "Spel", "drill": "Matchspel", "vid": vid_url+"game"},
+        {"time": "75-90", "part": "Fys", "drill": "Bålstyrka", "vid": vid_url+"core"}
     ]
+
+# --- NY FUNKTION: BLOCK-GENERATOR ---
+def generate_block_training(category, sub_focus):
+    """
+    Genererar ett fokuserat block (30-45 min) för nötning.
+    """
+    block_plan = []
+    vid_url = "https://www.youtube.com/results?search_query=handball+"
+    
+    # 1. ANFALL
+    if category == "Anfall":
+        if sub_focus == "Kombinationer (Växlar)":
+            block_plan = [
+                {"step": 1, "drill": "Växel utan försvar", "desc": "Nöt timingen i Yugo/Svensk växel. Maxfart.", "vid": vid_url+"crossing+drills"},
+                {"step": 2, "drill": "2 mot 1", "desc": "Lägg till en försvarare som agerar 'kon' sen aktiv. Beslutsfattande.", "vid": vid_url+"2vs1+attack"},
+                {"step": 3, "drill": "3 mot 2 med linje", "desc": "Fullt tryck. Välj: Skott, Genombrott eller Inspel.", "vid": vid_url+"3vs2+attack"}
+            ]
+        elif sub_focus == "Skyttekraft":
+            block_plan = [
+                {"step": 1, "drill": "Skott mot vägg/nät", "desc": "Teknik i armföring. 20 skott var.", "vid": vid_url+"shooting+technique"},
+                {"step": 2, "drill": "Hoppskott över häckar", "desc": "Fokus på spänst och skott på toppen.", "vid": vid_url+"jump+shot+drills"},
+                {"step": 3, "drill": "Skottserie 9M", "desc": "Pass från kant, satsning, skott. Målvakt i mål.", "vid": vid_url+"backcourt+shooting"}
+            ]
+
+    # 2. FÖRSVAR
+    elif category == "Försvar":
+        if sub_focus == "Samarbete (Sida-i-sida)":
+            block_plan = [
+                {"step": 1, "drill": "Gummiband i par", "desc": "Sitt ihop med gummiband. Rör er som en enhet i sidled.", "vid": vid_url+"defense+footwork"},
+                {"step": 2, "drill": "Överlämning M6", "desc": "2 försvarare mot 1 M9 och 1 M6. Snacka!", "vid": vid_url+"pivot+defense"},
+                {"step": 3, "drill": "Zonförsvar 3 mot 3", "desc": "Täta luckorna. Ingen får gå igenom.", "vid": vid_url+"defense+3vs3"}
+            ]
+        elif sub_focus == "Aggressivitet (Stöt)":
+            block_plan = [
+                {"step": 1, "drill": "1 mot 1 i korridor", "desc": "Ingen hjälp. Vinn din duell.", "vid": vid_url+"1vs1+defense"},
+                {"step": 2, "drill": "Stöt och lås", "desc": "Möt anfallaren högt, lås bollen (frikast).", "vid": vid_url+"tackle+handball"},
+                {"step": 3, "drill": "Stress-försvar", "desc": "Försvararen startar i underläge (liggande/rygg) och ska stoppa.", "vid": vid_url+"aggressive+defense"}
+            ]
+
+    # 3. KONTRING
+    elif category == "Kontring":
+        block_plan = [
+            {"step": 1, "drill": "Långa pass (Målvakt)", "desc": "MV kastar till kant som springer (utan studs).", "vid": vid_url+"goalkeeper+long+pass"},
+            {"step": 2, "drill": "Fas 1 (Ensam)", "desc": "Brytpass, sprint, avslut. Tidspress.", "vid": vid_url+"fastbreak+drill"},
+            {"step": 3, "drill": "Fas 2 (3 mot 2)", "desc": "Våga trycka i andra fas. Hitta övertal.", "vid": vid_url+"second+wave+attack"}
+        ]
+
+    # 4. INDIVIDUELLT (Här skiljer vi på Ute och MV)
+    elif category == "Individuellt":
+        if sub_focus == "Målvakt":
+            block_plan = [
+                {"step": 1, "drill": "Grundposition & Balans", "desc": "Små justeringar i målet. Händerna redo.", "vid": vid_url+"handball+goalkeeper+positioning"},
+                {"step": 2, "drill": "Utfall mot Kant/9M", "desc": "Explosiva utfall mot koner. Hitta tillbaka till mitten snabbt.", "vid": vid_url+"goalkeeper+flexibility"},
+                {"step": 3, "drill": "Reaktion (Tennisbollar)", "desc": "Kasta tennisbollar mot vägg/golv. MV ska ta dem.", "vid": vid_url+"goalkeeper+reaction+drills"}
+            ]
+        elif sub_focus == "Utespelare (Teknik)":
+            block_plan = [
+                {"step": 1, "drill": "Fintskola", "desc": "Öva 3 olika finter (Vänster-Höger, Snurrfint).", "vid": vid_url+"handball+feints"},
+                {"step": 2, "drill": "Underarmsskott", "desc": "Skott runt försvarare. Handledssnärt.", "vid": vid_url+"underarm+shot"},
+                {"step": 3, "drill": "Studsteknik", "desc": "Hög fart med bollkontroll. Slalom.", "vid": vid_url+"dribbling+skills"}
+            ]
+
+    # Fallback om tomt
+    if not block_plan:
+        block_plan = [{"step": 1, "drill": f"Generell {category}", "desc": "Grundövning", "vid": vid_url+"drills"}]
+
+    return block_plan
 
 # --- 4. HUVUDAPPLIKATIONEN ---
 def main_app():
@@ -157,141 +183,120 @@ def main_app():
         st.sidebar.title("🏃 Spelar-zon")
         if st.sidebar.button("Logga ut"): 
             st.session_state['logged_in'] = False; st.rerun()
-            
         st.title("Min Träning")
-        
         tab1, tab2, tab3 = st.tabs(["🏋️ Mitt Gymprogram", "📅 Min Försäsong", "✅ Min Status"])
-        
         with tab1:
             if st.session_state['team_gym_program']:
                 prog, notes = st.session_state['team_gym_program']
                 st.info(f"Fokus: {notes}")
                 st.dataframe(pd.DataFrame(prog), use_container_width=True)
-            else:
-                st.warning("Coachen har inte lagt ut något gymprogram än.")
-                
+            else: st.warning("Inget program än.")
         with tab2:
-            if st.session_state['team_preseason']:
-                st.dataframe(pd.DataFrame(st.session_state['team_preseason']), use_container_width=True)
-            else:
-                st.warning("Ingen försäsongsplanering tillgänglig.")
-                
+            if st.session_state['team_preseason']: st.dataframe(pd.DataFrame(st.session_state['team_preseason']), use_container_width=True)
+            else: st.warning("Ingen planering än.")
         with tab3:
-            st.write("Hur känns kroppen idag?")
-            st.slider("Wellness (1-10)", 1, 10, 8)
-            st.text_area("Ev. skadekänning?")
-            if st.button("Rapportera till Coach"): st.success("Skickat!")
-            
-        return # SLUT PÅ SPELARVY
+            st.write("Status"); st.button("Rapportera")
+        return
 
     # --- COACH-VY (ADMIN) ---
     with st.sidebar:
         st.markdown("## 🧠 Coach Admin")
-        menu = st.radio("VERKTYG", ["🏠 Dashboard", "📡 AI Session Architect", "📅 AI Försäsong", "🏋️ AI Gym & Fys", "👥 Trupp"])
+        menu = st.radio("VERKTYG", [
+            "🏠 Dashboard", 
+            "📡 AI Session Architect (90 min)", 
+            "🧱 AI Block-träning (Fokus)", # NY MENY
+            "📅 AI Försäsong", 
+            "🏋️ AI Gym & Fys", 
+            "👥 Trupp"
+        ])
         st.divider()
         if st.button("LOGGA UT"): st.session_state['logged_in'] = False; st.rerun()
 
     if menu == "🏠 Dashboard":
         st.title("Coach Dashboard")
         c1, c2, c3 = st.columns(3)
-        c1.metric("Truppstorlek", "18 spelare")
-        c2.metric("Närvaro (Snitt)", "88%")
-        c3.metric("Nästa Fas", "Försäsong V.4")
-        
-        st.markdown("### Snabbval")
-        c_a, c_b = st.columns(2)
-        if c_a.button("Skapa dagens träning"): st.toast("Gå till Session Architect")
-        if c_b.button("Se skaderapport"): st.toast("Inga nya skador")
+        c1.metric("Trupp", "18 spelare"); c2.metric("Närvaro", "88%"); c3.metric("Fas", "Matchvecka")
 
-    elif menu == "📡 AI Session Architect":
+    # --- SESSION ARCHITECT (GAMLA 90-MIN) ---
+    elif menu == "📡 AI Session Architect (90 min)":
         st.title("AI Session Architect")
-        st.write("Skapa detaljerade handbollspass (90 min) med text & video.")
-        
-        focus = st.text_input("Vad vill du träna idag?", "Kantskott")
+        st.write("Skapa ett komplett 90-min pass.")
+        focus = st.text_input("Vad vill du träna?", "Kantskott")
         if st.button("Generera Pass", type="primary"):
             st.session_state['generated_session'] = generate_handball_session(focus)
-            
         if 'generated_session' in st.session_state:
-            st.markdown("---")
             for block in st.session_state['generated_session']:
                 with st.container():
-                    st.markdown(f"<div class='card'>", unsafe_allow_html=True)
-                    c1, c2 = st.columns([2, 1])
-                    with c1:
-                        st.subheader(f"{block['time']} | {block['drill']}")
-                        st.caption(block['part'].upper())
-                        if 'desc' in block: st.write(block['desc'])
-                        if 'why' in block: st.info(f"**Syfte:** {block['why']}")
-                    with c2:
-                        st.link_button("▶️ Se Video (YouTube)", block['vid'])
-                    st.markdown("</div>", unsafe_allow_html=True)
+                    st.markdown(f"<div class='card'><b>{block['time']} | {block['drill']}</b><br>{block['desc']}<br><a href='{block['vid']}' target='_blank'>Se Video</a></div>", unsafe_allow_html=True)
 
-    elif menu == "📅 AI Försäsong":
-        st.title("AI Försäsongs-generator")
-        st.write("Skapa en vetenskaplig periodisering för ditt lag.")
-        
-        c1, c2, c3 = st.columns(3)
-        weeks = c1.number_input("Antal veckor", 4, 20, 12)
-        level = c2.selectbox("Nivå", ["Elit", "Division 1-2", "Ungdom"])
-        focus = c3.selectbox("Huvudfokus", ["Styrka", "Kondition", "Explosivitet"])
-        
-        if st.button("Generera Försäsongsschema", type="primary"):
-            plan = generate_preseason(weeks, level, focus)
-            st.session_state['team_preseason'] = plan # Spara så spelarna kan se
-            st.success(f"Schema skapat för {weeks} veckor! Nu synligt för spelarna.")
-            
-        if st.session_state['team_preseason']:
-            st.dataframe(pd.DataFrame(st.session_state['team_preseason']), use_container_width=True)
-
-    elif menu == "🏋️ AI Gym & Fys":
-        st.title("AI Gym-generator")
-        st.write("Skapa specifika styrkeprogram att dela ut till spelarna.")
+    # --- NYHET: BLOCK-TRÄNING ---
+    elif menu == "🧱 AI Block-träning (Fokus)":
+        st.title("🧱 AI Block-Generator")
+        st.write("Skapa intensiva block (20-40 min) för att nöta detaljer.")
         
         c1, c2 = st.columns(2)
-        phase = c1.selectbox("Träningsfas", ["Uppbyggnad (Hypertrofi)", "Maxstyrka", "Explosivitet (Power)", "Rehab/Prehab"])
-        days = c2.slider("Pass per vecka", 1, 5, 3)
+        category = c1.selectbox("Kategori", ["Anfall", "Försvar", "Kontring", "Individuellt"])
         
-        if st.button("Skapa & Dela ut Gymprogram", type="primary"):
-            prog, notes = generate_gym_program(phase, days)
-            st.session_state['team_gym_program'] = (prog, notes) # Spara till spelarna
-            st.success("Program genererat och skickat till spelar-appen!")
+        # Dynamisk sub-meny beroende på val
+        sub_options = []
+        if category == "Anfall": sub_options = ["Kombinationer (Växlar)", "Skyttekraft"]
+        elif category == "Försvar": sub_options = ["Samarbete (Sida-i-sida)", "Aggressivitet (Stöt)"]
+        elif category == "Kontring": sub_options = ["Fas 1 & 2"]
+        elif category == "Individuellt": sub_options = ["Målvakt", "Utespelare (Teknik)"]
+        
+        sub_focus = c2.selectbox("Fokusområde", sub_options)
+        
+        if st.button(f"Skapa Block: {category}", type="primary"):
+            st.session_state['generated_block'] = generate_block_training(category, sub_focus)
             
-        if st.session_state['team_gym_program']:
-            prog, notes = st.session_state['team_gym_program']
-            st.markdown(f"### Aktuellt Program: {phase}")
-            st.info(notes)
-            st.table(pd.DataFrame(prog))
+        if st.session_state['generated_block']:
+            st.markdown("---")
+            st.subheader(f"Ditt Block: {category} - {sub_focus}")
+            
+            # Progressiv visning
+            for item in st.session_state['generated_block']:
+                with st.container():
+                    st.markdown(f"""
+                    <div class="block-card">
+                        <h3 style="margin:0;">Steg {item['step']}: {item['drill']}</h3>
+                        <p style="color:#cbd5e1;">{item['desc']}</p>
+                        <a href="{item['vid']}" target="_blank" style="color:#3B82F6; font-weight:bold;">▶️ Se Videoinstruktion</a>
+                    </div>
+                    """, unsafe_allow_html=True)
 
+    # --- FÖRSÄSONG ---
+    elif menu == "📅 AI Försäsong":
+        st.title("AI Försäsongs-generator")
+        weeks = st.number_input("Veckor", 4, 20, 12)
+        focus = st.selectbox("Fokus", ["Styrka", "Kondition"])
+        if st.button("Generera Schema"):
+            st.session_state['team_preseason'] = generate_preseason(weeks, "Elit", focus)
+            st.success("Skapat!")
+        if st.session_state['team_preseason']: st.dataframe(pd.DataFrame(st.session_state['team_preseason']), use_container_width=True)
+
+    # --- GYM ---
+    elif menu == "🏋️ AI Gym & Fys":
+        st.title("AI Gym-generator")
+        phase = st.selectbox("Fas", ["Uppbyggnad (Hypertrofi)", "Maxstyrka", "Explosivitet (Power)"])
+        if st.button("Skapa & Dela"):
+            prog, notes = generate_gym_program(phase, 3)
+            st.session_state['team_gym_program'] = (prog, notes)
+            st.success("Delat till spelare!")
+        if st.session_state['team_gym_program']: st.table(pd.DataFrame(st.session_state['team_gym_program'][0]))
+
+    # --- TRUPP ---
     elif menu == "👥 Trupp":
-        st.title("Trupp & Admin")
-        st.write("Här hanterar du spelare.")
-        df = pd.DataFrame([
-            {"Namn": "Anna A", "Position": "V6", "Status": "Frisk"},
-            {"Namn": "Bertil B", "Position": "M9", "Status": "Skadad"},
-            {"Namn": "Cecilia C", "Position": "M6", "Status": "Frisk"},
-        ])
-        st.dataframe(df, use_container_width=True)
+        st.title("Trupp")
+        st.dataframe(pd.DataFrame([{"Namn": "Anna", "Pos": "V6"}, {"Namn": "Bo", "Pos": "M9"}]), use_container_width=True)
 
-# --- 5. LOGIN SCREEN ---
+# --- 5. LOGIN ---
 def login_screen():
-    st.markdown("<div class='login-box'>", unsafe_allow_html=True)
-    st.markdown("<h1>HANDBALL PRO v5</h1>", unsafe_allow_html=True)
-    st.markdown("<p style='color:#94A3B8;'>The Ultimate Coaching Tool</p>", unsafe_allow_html=True)
-    
-    col1, col2 = st.columns(2)
-    
-    with col1:
-        if st.button("🛡️ COACH LOGIN", use_container_width=True):
-            st.session_state['role'] = "Coach"
-            st.session_state['logged_in'] = True
-            st.rerun()
-            
-    with col2:
-        if st.button("🏃 SPELAR LOGIN", use_container_width=True):
-            st.session_state['role'] = "Player"
-            st.session_state['logged_in'] = True
-            st.rerun()
-            
+    st.markdown("<div class='login-box'><h1>HANDBALL PRO v5.1</h1>", unsafe_allow_html=True)
+    c1, c2 = st.columns(2)
+    with c1: 
+        if st.button("🛡️ COACH"): st.session_state['role']="Coach"; st.session_state['logged_in']=True; st.rerun()
+    with c2: 
+        if st.button("🏃 SPELARE"): st.session_state['role']="Player"; st.session_state['logged_in']=True; st.rerun()
     st.markdown("</div>", unsafe_allow_html=True)
 
 if __name__ == "__main__":
