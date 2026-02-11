@@ -144,26 +144,27 @@ def fetch_data(table):
 # DEN NYA SMARTA MOTOR (ANALYZER)
 def generate_smart_session_v2(user_prompt):
     """
-    PRO VERSION: Genererar detaljerade instruktioner och coach-tips.
+    PRO VERSION: Genererar detaljerade instruktioner, coach-tips och YouTube-sökord.
     """
     user_prompt = user_prompt.lower()
     
     # 1. Identifiera Fokus & Skapa Kontext
-    topic = "General"
-    if "kant" in user_prompt or "v6" in user_prompt: topic = "Wing Shooting"
+    topic = "Handball General"
+    if "kant" in user_prompt or "v6" in user_prompt or "h6" in user_prompt: topic = "Wing Shooting"
     elif "m6" in user_prompt or "linje" in user_prompt: topic = "Pivot Play"
     elif "niometer" in user_prompt or "skytte" in user_prompt: topic = "Backcourt Shooting"
     elif "kontring" in user_prompt: topic = "Fast Break"
-    elif "försvar" in user_prompt: topic = "Defense Aggressive"
+    elif "försvar" in user_prompt: topic = "Aggressive Defense"
+    elif "målvakt" in user_prompt: topic = "Goalkeeper"
     
-    # 2. Bygg Passet (Mer text, mer detaljer)
+    # 2. Bygg Passet (90 min)
     plan = []
     
     # BLOCK 1: Uppvärmning
     plan.append({
-        "time": "00:00 - 00:15",
+        "time": "00-15",
         "phase": "Uppvärmning & Aktivering",
-        "drill": f"Dynamic Warmup ({topic} Focus)",
+        "drill": f"Dynamic Warmup ({topic})",
         "desc": "Börja med generell cirkulation (löpning). Gå över till dynamisk rörlighet för axlar och höfter. Avsluta med grenspecifik aktivering: Gummiband för axlar och snabba fötter i stege.",
         "coaching": "• Noggrannhet i rörelserna.\n• Öka pulsen successivt.\n• Fokusera på 'Prehab' för axlarna.",
         "video_q": f"handball dynamic warmup {topic}"
@@ -171,7 +172,7 @@ def generate_smart_session_v2(user_prompt):
     
     # BLOCK 2: Teknik
     plan.append({
-        "time": "00:15 - 00:35",
+        "time": "15-35",
         "phase": "Teknik & Detaljer",
         "drill": f"{topic} Technical Drills",
         "desc": f"Isolerad teknikträning för {topic}. Ingen försvarare till en början, fokusera på korrekt utförande, timing och biomekanik. Jobba med många repetitioner.",
@@ -181,9 +182,9 @@ def generate_smart_session_v2(user_prompt):
     
     # BLOCK 3: Huvudmoment (Spel)
     plan.append({
-        "time": "00:35 - 01:05",
+        "time": "35-65",
         "phase": "Huvudmoment (Spel)",
-        "drill": f"Concept Play: {topic} in 4vs4",
+        "drill": f"Concept Play: {topic}",
         "desc": f"Applicera tekniken i spelmoment. Kör 4 mot 4 eller 6 mot 6 på ett mål. {user_prompt.capitalize()}. Provocera fram situationer där de måste använda det vi tränat på.",
         "coaching": "• Stanna spelet när de gör rätt (positiv förstärkning).\n• Kräv matchtempo i besluten.\n• Acceptera tekniska fel, men inte felbeslut.",
         "video_q": f"handball tactical training {topic}"
@@ -192,16 +193,25 @@ def generate_smart_session_v2(user_prompt):
     # BLOCK 4: Fys
     phys_type = "Strength" if "styrka" in user_prompt else "Cardio"
     plan.append({
-        "time": "01:05 - 01:20",
+        "time": "65-80",
         "phase": "Fys & Puls",
-        "drill": f"High Intensity {phys_type} Finisher",
+        "drill": f"High Intensity {phys_type}",
         "desc": "Korta intensiva intervaller. Antingen Tabata (20s jobb/10s vila) eller klassiska 'Idioten'. Syftet är att tömma glykogendepåerna och träna pannbenet.",
         "coaching": "• Ingen teknik, bara vilja.\n• Peppa varandra högljutt.\n• Ingen får ge upp.",
         "video_q": f"handball {phys_type} drill intervals"
     })
     
+    # BLOCK 5: Avslut
+    plan.append({
+        "time": "80-90",
+        "phase": "Nedvarvning",
+        "drill": "Stretching & Samling",
+        "desc": "Kort stretching och sammanfattning av passet. Vad gjorde vi bra idag?",
+        "coaching": "• Positivt avslut.\n• Påminn om nästa träning.",
+        "video_q": "handball team cooldown"
+    })
+    
     return plan
-
 # (Behåll de andra funktionerna som de är)
 def generate_smart_week(match_day, focus):
     days = ["Mån", "Tis", "Ons", "Tor", "Fre", "Lör", "Sön"]
@@ -282,6 +292,7 @@ def main_app():
         st.info("💡 **Tips:** Använd 'AI Session Architect' för att planera dagens pass.")
 
     # --- 2. AI SESSION ARCHITECT (DEN NYA SMARTA MOTOR!) ---
+    # --- 2. AI SESSION ARCHITECT ---
     elif menu == "📡 AI Session Architect":
         st.markdown("# AI Session Architect 🤖")
         st.markdown("""
@@ -291,7 +302,7 @@ def main_app():
         </div>
         """, unsafe_allow_html=True)
 
-        user_input = st.text_area("Beskriv dina önskemål för AI:n:", height=100)
+        user_input = st.text_area("Beskriv dina önskemål:", height=100)
         
         if st.button("🚀 GENERERA DETALJERAT PROGRAM", use_container_width=True):
             if user_input:
@@ -305,51 +316,45 @@ def main_app():
             st.markdown("---")
             st.subheader("Ditt Skräddarsydda Pass")
             
-            # Loopa igenom passet och visa detaljer
+            # Print-knapp
+            if st.button("🖨️ Öppna Utskriftsvy"): st.toast("Tryck Ctrl+P (Cmd+P) för att skriva ut")
+
             for block in st.session_state['gen_pass_v2']:
-                # Skapa en snygg länk
-                youtube_url = block['video_q'].replace(" ", "+")
+                # Skapa sök-url
+                search_query = block['video_q'].replace(" ", "+")
+                youtube_url = f"https://www.youtube.com/results?search_query={search_query}"
                 
-                st.markdown(f"""
-                <div style="position:relative; margin-bottom:25px;">
-                    <div class="timeline-time">{block['time']}</div>
-                    <div class="timeline-dot"></div>
-                    <div class="timeline-block glass-card">
-                        <div style="display:flex; justify-content:space-between; align-items:center;">
-                            <h3 style="margin:0; color:#fff;">{block['phase']}</h3>
-                            <span class="badge badge-green">{block['drill']}</span>
-                        </div>
-                        
-                        <p style="margin-top:10px; font-size:1.05em; color:#e2e8f0;">
-                            <b>Beskrivning:</b><br>{block['desc']}
-                        </p>
-                        
-                        <div style="background:rgba(0,0,0,0.2); padding:10px; border-radius:8px; margin:10px 0; border-left:3px solid #F59E0B;">
-                            <b style="color:#F59E0B;">📢 COACHING POINTS:</b>
-                            <pre style="white-space: pre-wrap; font-family:inherit; color:#cbd5e1; margin:0;">{block['coaching']}</pre>
-                        </div>
-
-                        <a href="{youtube_url}" target="_blank">
-                            <button style="
-                                background: #FF0000; 
-                                color: white; 
-                                border: none; 
-                                padding: 8px 15px; 
-                                border-radius: 5px; 
-                                font-weight: bold; 
-                                cursor: pointer;
-                                display: inline-flex;
-                                align-items: center;
-                                gap: 5px;
-                            ">
-                                ▶️ SE ÖVNING PÅ YOUTUBE
-                            </button>
-                        </a>
+                # HTML för varje kort
+                html_code = f"""
+                <div style="margin-bottom: 20px; padding: 20px; background: rgba(30, 41, 59, 0.7); border-radius: 15px; border-left: 5px solid #3B82F6; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                        <h3 style="margin: 0; color: white;">{block['phase']}</h3>
+                        <span style="background: #3B82F6; color: white; padding: 4px 10px; border-radius: 10px; font-weight: bold; font-size: 0.9em;">{block['time']} min</span>
                     </div>
-                </div>
-                """, unsafe_allow_html=True)
+                    
+                    <p style="font-size: 1.1em; color: #E2E8F0; font-weight: bold; margin-bottom: 5px;">
+                        📌 Övning: {block['drill']}
+                    </p>
+                    
+                    <p style="color: #CBD5E1; margin-bottom: 15px;">
+                        {block['desc']}
+                    </p>
+                    
+                    <div style="background: rgba(0,0,0,0.2); padding: 15px; border-radius: 8px; margin-bottom: 15px; border-left: 3px solid #F59E0B;">
+                        <b style="color: #F59E0B; display: block; margin-bottom: 5px;">📢 COACHING POINTS:</b>
+                        <div style="color: #94A3B8; white-space: pre-line;">{block['coaching']}</div>
+                    </div>
 
-    
+                    <a href="{youtube_url}" target="_blank" style="text-decoration: none;">
+                        <div style="background: #EF4444; color: white; text-align: center; padding: 10px; border-radius: 8px; font-weight: bold; transition: background 0.3s;">
+                            ▶️ SE PÅ YOUTUBE
+                        </div>
+                    </a>
+                </div>
+                """
+                st.markdown(html_code, unsafe_allow_html=True)
+
+
     # --- 3. KALENDER ---
     elif menu == "📅 Kalender & Närvaro":
         st.markdown("# Kalender & Närvaro")
