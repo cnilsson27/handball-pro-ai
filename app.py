@@ -4,9 +4,9 @@ import pandas as pd
 import datetime
 import time
 import random
-import requests # Nytt bibliotek för att hämta hemsidor
-# För riktig scraping behöver du: pip install beautifulsoup4
-# from bs4 import BeautifulSoup 
+import requests
+from bs4 import BeautifulSoup
+import re # För att hitta resultat-mönster (t.ex. 24-22)
 
 # --- 1. KONFIGURATION & DESIGN ---
 st.set_page_config(page_title="HANDBALL PRO AI", page_icon="🔥", layout="wide")
@@ -61,7 +61,6 @@ if 'match_stats' not in st.session_state:
 
 # --- 3. DEN DATA-DRIVNA AI-MOTORN ---
 def generate_data_driven_session(stats):
-    """Analyserar matchdata och skapar ett 'Rehab-pass'."""
     session = []
     problems = []
     
@@ -107,7 +106,8 @@ def generate_data_driven_session(stats):
 
 # --- NY FUNKTION: IMPORT (FIL) ---
 def parse_uploaded_file(uploaded_file):
-    time.sleep(1.5) 
+    # Här kan du lägga in logik för CSV/XML parsing på riktigt
+    time.sleep(1)
     return {
         "technical_faults": random.randint(5, 20),
         "missed_shots_wing": random.randint(2, 12),
@@ -115,36 +115,75 @@ def parse_uploaded_file(uploaded_file):
         "defense_efficiency": "Low"
     }
 
-# --- NY FUNKTION: LIVE URL SCRAPER (PROFIXIO) ---
+# --- SKARP LIVE SCRAPER (HÄMTAR PÅ RIKTIGT) ---
 def fetch_live_data(url):
     """
-    Här skulle den riktiga web-scrapingen ske.
-    Eftersom vi inte har en live-match just nu, simulerar vi en 'Live'-koppling.
+    Hämtar HTML från URL:en och försöker hitta resultat och statistik.
     """
-    # Exempel på hur man gör på riktigt:
-    # response = requests.get(url)
-    # soup = BeautifulSoup(response.text, 'html.parser')
-    # score = soup.find('div', class_='match-score').text
-    
-    # SIMULERING FÖR DEMO:
-    time.sleep(2) # Låtsas ladda från internet
-    
-    # Slumpa fram "Live"-data som om matchen pågår
-    live_tech_faults = random.randint(8, 18)
-    live_wing_miss = random.randint(3, 10)
-    
-    return {
-        "technical_faults": live_tech_faults,
-        "missed_shots_wing": live_wing_miss,
-        "missed_shots_9m": random.randint(4, 12),
-        "defense_efficiency": "Low" if live_tech_faults > 12 else "High",
-        "live_score": f"{random.randint(20,30)} - {random.randint(20,30)}"
+    headers = {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'
     }
+    
+    try:
+        # 1. Hämta sidan på riktigt
+        response = requests.get(url, headers=headers, timeout=10)
+        response.raise_for_status() # Kolla så vi fick 200 OK
+        
+        # 2. Läs HTML
+        soup = BeautifulSoup(response.text, 'html.parser')
+        text_content = soup.get_text() # All text på sidan
+        
+        # 3. Hitta resultat (Letar efter mönster som "24-22" eller "24 - 22")
+        # Regex för handbollsresultat (två siffror, bindestreck, två siffror)
+        score_match = re.search(r'(\d{1,2})\s?[-:]\s?(\d{1,2})', text_content)
+        
+        live_score = "0-0"
+        if score_match:
+            live_score = f"{score_match.group(1)} - {score_match.group(2)}"
+        
+        # 4. Försök hitta statistik (Detta är svårt generellt, men vi gör ett försök)
+        # Vi letar efter nyckelord i HTML-koden och försöker hitta siffran bredvid
+        
+        def find_stat(keyword, default_val):
+            # Enkel logik: Hitta ordet, ta de närmaste siffrorna efteråt
+            if keyword in text_content.lower():
+                # Hitta index av ordet
+                idx = text_content.lower().find(keyword)
+                # Titta på de närmaste 20 tecknen efter ordet
+                snippet = text_content[idx:idx+20]
+                # Hitta siffror i snippet
+                nums = re.findall(r'\d+', snippet)
+                if nums:
+                    return int(nums[0])
+            return default_val
+
+        # Sök efter termer (anpassa dessa efter sidan du använder, t.ex. Profixio)
+        tech_faults = find_stat("tekniska fel", 10) # Default 10 om vi inte hittar
+        missed_wing = find_stat("kant", 5)
+        missed_9m = find_stat("9m", 8)
+
+        # OM vi inte hittade något vettigt (t.ex. sidan använder bara JavaScript)
+        # så sätter vi en flagga eller varnar, men här returnerar vi vad vi fann.
+        
+        return {
+            "technical_faults": tech_faults,
+            "missed_shots_wing": missed_wing,
+            "missed_shots_9m": missed_9m,
+            "defense_efficiency": "Low" if tech_faults > 12 else "High",
+            "live_score": live_score,
+            "status": "Connected"
+        }
+
+    except Exception as e:
+        return {
+            "technical_faults": 0, "missed_shots_wing": 0, "missed_shots_9m": 0,
+            "defense_efficiency": "Unknown", "live_score": "Error", "status": f"Fel: {str(e)}"
+        }
 
 # --- 4. HUVUDAPP ---
 def main_app():
     
-    # --- VY FÖR SPELARE (PLAYER APP) ---
+    # --- VY FÖR SPELARE ---
     if st.session_state['role'] == "Player":
         st.title("📱 Min Handbollsapp")
         st.caption(f"Inloggad som: Spelare")
@@ -182,14 +221,17 @@ def main_app():
         
         stats = st.session_state['match_stats']
         
-        # Om vi har live-data, visa det snyggt
-        if "live_score" in stats:
+        # VISA LIVE DATA OM DET FINNS
+        if "live_score" in stats and stats["live_score"] != "Error":
             st.markdown(f"""
             <div style="background:#1e293b; padding:15px; border-radius:10px; border: 2px solid #EF4444; text-align:center; margin-bottom:20px;">
-                <span class="live-indicator"></span> <b style="color:#EF4444; font-size:1.2em;">LIVE FRÅN PROFIXIO</b>
+                <span class="live-indicator"></span> <b style="color:#EF4444; font-size:1.2em;">LIVE DATA ANSLUTEN</b>
                 <h1 style="margin:0;">{stats['live_score']}</h1>
+                <p style="color:#aaa; font-size:0.8em;">Data hämtad från extern källa</p>
             </div>
             """, unsafe_allow_html=True)
+        elif "status" in stats and "Fel" in stats["status"]:
+             st.error(f"Kunde inte hämta live-data: {stats['status']}")
         
         st.markdown("### 📉 Analys")
         c1, c2, c3, c4 = st.columns(4)
@@ -250,28 +292,26 @@ def main_app():
                     st.session_state['match_stats'] = parse_uploaded_file(uploaded_file)
                     st.success("Klar!")
 
-        # TAB 3: LIVE URL (NYHET!)
+        # TAB 3: LIVE URL (SKARP SCRAPER)
         with tab3:
             st.markdown("### 🌐 Koppla mot Livescore")
-            st.write("Klistra in länken till Profixio eller Förbundets livescore för att hämta data i realtid.")
+            st.write("Klistra in en länk till en matchsida (t.ex. Svenskhandboll.se matchprotokoll) för att försöka läsa av den.")
             
-            live_url = st.text_input("Match-URL:", placeholder="https://www.profixio.com/app/leagueid/match/...")
+            live_url = st.text_input("Match-URL:")
             
-            if st.button("🔴 Hämta Live-data"):
+            if st.button("🔴 Hämta Live-data (Skarpt)"):
                 if live_url:
-                    with st.spinner("Ansluter till matchserver..."):
-                        # Här körs funktionen som 'skrapar' sidan
+                    with st.spinner("Ansluter och skannar hemsidan..."):
+                        # HÄR ANROPAR VI DEN SKARPA FUNKTIONEN
                         live_data = fetch_live_data(live_url)
                         st.session_state['match_stats'] = live_data
                         
-                        st.success("Ansluten! Hämtade senaste statistiken.")
-                        st.markdown(f"""
-                        <div style="padding:15px; background:#1e293b; border-radius:10px; border:1px solid #334155;">
-                            <h3>Live Status: {live_data['live_score']}</h3>
-                            <p>Tekniska fel: <b>{live_data['technical_faults']}</b> | Missade kant: <b>{live_data['missed_shots_wing']}</b></p>
-                            <small style='color:#EF4444;'>Data uppdateras inte automatiskt. Tryck på knappen igen för refresh.</small>
-                        </div>
-                        """, unsafe_allow_html=True)
+                        if live_data['live_score'] != "0-0" and live_data['live_score'] != "Error":
+                             st.success(f"Hittade resultat: {live_data['live_score']}")
+                        else:
+                             st.warning("Kunde inte hitta ett tydligt resultat, eller så blockerade sidan oss.")
+                             
+                        st.json(live_data) # Visa rådatan vi hittade för debugging
                 else:
                     st.warning("Klistra in en länk först.")
 
