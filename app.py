@@ -85,7 +85,7 @@ if 'match_log' not in st.session_state: st.session_state['match_log'] = []
 if 'home_score' not in st.session_state: st.session_state['home_score'] = 0
 if 'away_score' not in st.session_state: st.session_state['away_score'] = 0
 
-# --- 3. LOGIK: AI SESSION ARCHITECT (NU MED SYFTE & BILD-TYP) ---
+# --- 3. LOGIK: AI SESSION ARCHITECT ---
 def generate_smart_session_v2(user_prompt):
     user_prompt = user_prompt.lower()
     
@@ -122,7 +122,7 @@ def generate_smart_session_v2(user_prompt):
         "desc": "Börja med generell cirkulation. Gå över till dynamisk rörlighet. Avsluta med grenspecifik aktivering.",
         "why": "Förbereda senor och muskler för hög belastning och minska skaderisken.",
         "coaching": "• Noggrannhet i rörelserna.\n• Öka pulsen successivt.",
-        "img": "Warmup", # Bildtyp
+        "img": "Warmup", 
         "video_q": f"handball dynamic warmup {topic}"
     })
     
@@ -133,7 +133,7 @@ def generate_smart_session_v2(user_prompt):
         "desc": f"Isolerad teknikträning för {topic}. Ingen press från försvarare till en början.",
         "why": "Nöta in korrekt rörelsemönster så att det sitter i ryggmärgen under stress.",
         "coaching": "• Rätt armföring och fotarbete.\n• Hög koncentration.",
-        "img": img_type, # Anpassad bild
+        "img": img_type, 
         "video_q": f"handball technical training {topic} drills"
     })
     
@@ -144,7 +144,7 @@ def generate_smart_session_v2(user_prompt):
         "desc": f"Applicera tekniken i spelmoment 4mot4 eller 6mot6. {user_prompt.capitalize()}.",
         "why": "Lära er fatta rätt beslut i matchliknande situationer och högt tempo.",
         "coaching": "• Stanna spelet vid bra aktioner.\n• Kräv matchtempo.",
-        "img": "FullCourt", # Helplan
+        "img": "FullCourt", 
         "video_q": f"handball tactical training {topic}"
     })
     
@@ -156,7 +156,7 @@ def generate_smart_session_v2(user_prompt):
         "desc": "Korta intensiva intervaller (t.ex. Tabata eller Idioten).",
         "why": "Bygga pannben och orka hålla fokus sista 10 minuterna av matchen.",
         "coaching": "• Ingen teknik, bara vilja.\n• Peppa varandra.",
-        "img": "Phys", # Fysbild
+        "img": "Phys", 
         "video_q": f"handball {phys_type} drill intervals"
     })
     
@@ -173,61 +173,47 @@ def generate_smart_session_v2(user_prompt):
     
     return plan
 
-# --- BILD-GENERATOR (RITAR SMÅ TAKTIKBILDER) ---
+# --- BILD-GENERATOR ---
 def get_drill_diagram(img_type):
     """Skapar en liten taktisk skiss baserat på övningstyp"""
     fig = go.Figure()
     
-    # Rita Planen (Halvplan för de flesta)
-    fig.add_shape(type="rect", x0=0, y0=0, x1=20, y1=15, line=dict(color="rgba(255,255,255,0.2)", width=2)) # Ytterlinje
-    fig.add_shape(type="circle", x0=10, y0=-6, x1=22, y1=6, line_color="#EF4444", line_width=2) # 6m (Simulerad)
-    fig.add_shape(type="circle", x0=8, y0=-8, x1=24, y1=8, line_color="white", line_width=1, line_dash="dash") # 9m
-    fig.add_shape(type="rect", x0=18.5, y0=-1.5, x1=20, y1=1.5, fillcolor="#FACC15") # Mål
+    # Rita Planen
+    fig.add_shape(type="rect", x0=0, y0=0, x1=20, y1=15, line=dict(color="rgba(255,255,255,0.2)", width=2)) 
+    fig.add_shape(type="circle", x0=10, y0=-6, x1=22, y1=6, line_color="#EF4444", line_width=2) 
+    fig.add_shape(type="circle", x0=8, y0=-8, x1=24, y1=8, line_color="white", line_width=1, line_dash="dash")
+    fig.add_shape(type="rect", x0=18.5, y0=-1.5, x1=20, y1=1.5, fillcolor="#FACC15") 
     
-    # Lägg till spelare beroende på typ
     if img_type == "Wing":
-        # Fokus på kanten
         fig.add_trace(go.Scatter(x=[18, 16], y=[7, 5], mode='markers', marker=dict(size=15, color='#3B82F6'), name="Anfall"))
-        fig.add_annotation(x=19, y=1, ax=18, ay=7, arrowcolor="white", arrowwidth=2) # Pil mot mål
-        title = "Kantavslut / Vinkel"
-        
+        fig.add_annotation(x=19, y=1, ax=18, ay=7, arrowcolor="white", arrowwidth=2)
+        title = "Kantavslut"
     elif img_type == "Line":
-        # Fokus på linjen
         fig.add_trace(go.Scatter(x=[16, 14], y=[0, 2], mode='markers', marker=dict(size=15, color='#3B82F6'), name="M6"))
         fig.add_trace(go.Scatter(x=[15], y=[0.5], mode='markers', marker=dict(size=15, color='#EF4444'), name="Försvar"))
-        title = "Linjespel / Spärr"
-
+        title = "Linjespel"
     elif img_type == "9M":
-        # Skytte utifrån
         fig.add_trace(go.Scatter(x=[10, 10, 10], y=[-4, 0, 4], mode='markers', marker=dict(size=15, color='#3B82F6')))
         fig.add_annotation(x=18, y=0, ax=10, ay=0, arrowcolor="white", arrowwidth=2)
         title = "Skytte 9M"
-
     elif img_type == "Defense":
-        # 6-0 Uppställning
         y_pos = [-5, -3, -1, 1, 3, 5]
         fig.add_trace(go.Scatter(x=[15]*6, y=y_pos, mode='markers', marker=dict(size=15, color='#EF4444')))
         title = "Försvar (6-0)"
-
     elif img_type == "FastBreak":
-        # Pilar framåt
         fig.add_trace(go.Scatter(x=[2, 8, 14], y=[0, 2, -2], mode='markers', marker=dict(size=15, color='#3B82F6')))
         fig.add_annotation(x=18, y=0, ax=2, ay=0, arrowcolor="#10B981", arrowwidth=3)
-        title = "Kontring / Uppspel"
-        
+        title = "Kontring"
     elif img_type == "Phys":
-        # Koner
         fig.add_trace(go.Scatter(x=[5, 10, 15], y=[0, 0, 0], mode='markers', marker=dict(symbol='triangle-up', size=20, color='#F59E0B')))
-        title = "Fys / Löpning"
-        
+        title = "Fys"
     else:
-        # Uppvärmning / General
         title = "Övningsyta"
 
     fig.update_layout(
         xaxis=dict(visible=False, range=[0,20]), 
         yaxis=dict(visible=False, range=[-8,8]), 
-        height=180, width=250, # Liten bild
+        height=180, width=250, 
         margin=dict(l=0,r=0,t=25,b=0), 
         paper_bgcolor="rgba(0,0,0,0)", 
         plot_bgcolor="rgba(0,0,0,0)",
@@ -276,7 +262,7 @@ def draw_court(tactic):
     fig.add_shape(type="circle", x0=4, y0=-6, x1=16, y1=6, line_color="#EF4444", line_width=3)
     fig.add_shape(type="rect", x0=8.5, y0=-1, x1=11.5, y1=0, fillcolor="#FACC15")
     if tactic == "Växel":
-        fig.add_trace(go.Scatter(x=[6, 10], y=[11, 12], mode='markers+text', text=['V9', 'M9'], textfont=dict(color='white'), marker=dict(size=30, color='#3B82F6')))
+        fig.add_trace(go.Scatter(x=[6, 10], y=[11, 12], mode='markers+text', text=['V9', 'M9'], textfont=dict(color='white', size=14), marker=dict(size=30, color='#3B82F6')))
         fig.add_annotation(x=10, y=9, ax=6, ay=11, arrowcolor="#F59E0B", arrowwidth=3, arrowsize=1.5)
     fig.update_layout(xaxis=dict(visible=False, range=[0,20]), yaxis=dict(visible=False, range=[-2,16]), height=400, margin=dict(l=0,r=0,t=20,b=0), paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
     return fig
@@ -334,7 +320,7 @@ def main_app():
         c3.metric("Form", "8.2")
         c4.metric("Nästa Match", "Lör")
 
-    # --- 2. AI SESSION ARCHITECT (NU MED BILDER OCH SYFTE) ---
+    # --- 2. AI SESSION ARCHITECT (NU MED UNIKA NYCKLAR & BILDER) ---
     elif menu == "📡 AI Session Architect":
         st.markdown("# AI Session Architect 🤖")
         st.info("Skriv vad du vill träna nedan. AI skapar ett pass med SYFTE, BILD och VIDEO.")
@@ -354,12 +340,12 @@ def main_app():
             
             if st.button("🖨️ Utskriftsvy (Ctrl+P)"): st.toast("Tryck Ctrl+P")
 
-            for block in st.session_state['gen_pass_v2']:
+            # HÄR VAR BUGGEN: enumerate ger oss index 'i' för unika nycklar!
+            for i, block in enumerate(st.session_state['gen_pass_v2']):
                 yt_search = block['video_q'].replace(" ", "+")
                 yt_url = f"https://www.youtube.com/results?search_query={yt_search}"
                 
                 with st.container(border=True):
-                    # Kolumnlayout: Tid/Fas | BILD | Detaljer
                     c1, c2, c3 = st.columns([1, 2, 4])
                     
                     with c1:
@@ -368,14 +354,13 @@ def main_app():
                         st.markdown(f"**{block['phase']}**")
                     
                     with c2:
-                        # HÄR RITAS BILDEN UPP!
+                        # Unik nyckel fixar felet!
                         fig = get_drill_diagram(block['img'])
-                        st.plotly_chart(fig, config={'displayModeBar': False}, use_container_width=True)
+                        st.plotly_chart(fig, config={'displayModeBar': False}, use_container_width=True, key=f"drill_chart_{i}")
 
                     with c3:
                         st.subheader(block['drill'])
                         
-                        # NY SEKTION: SYFTE (The Why)
                         st.markdown(f"💡 **VARFÖR? (Syfte):**")
                         st.caption(f"{block['why']}")
                         
