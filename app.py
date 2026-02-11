@@ -144,73 +144,60 @@ def fetch_data(table):
 # DEN NYA SMARTA MOTOR (ANALYZER)
 def generate_smart_session_v2(user_prompt):
     """
-    Analyserar fritext och bygger ett dynamiskt pass.
-    Detta är 'hjärnan' som slår XPS.
+    PRO VERSION: Genererar detaljerade instruktioner och coach-tips.
     """
     user_prompt = user_prompt.lower()
     
-    # 1. Identifiera Nyckelord
-    focus_keywords = []
-    if "kant" in user_prompt or "v6" in user_prompt or "h6" in user_prompt: focus_keywords.append("Wing shooting")
-    if "kontring" in user_prompt or "springa" in user_prompt: focus_keywords.append("Fast break")
-    if "försvar" in user_prompt or "6-0" in user_prompt: focus_keywords.append("Defense")
-    if "målvakt" in user_prompt: focus_keywords.append("Goalkeeper")
-    if "fys" in user_prompt or "styrka" in user_prompt: focus_keywords.append("Physical")
+    # 1. Identifiera Fokus & Skapa Kontext
+    topic = "General"
+    if "kant" in user_prompt or "v6" in user_prompt: topic = "Wing Shooting"
+    elif "m6" in user_prompt or "linje" in user_prompt: topic = "Pivot Play"
+    elif "niometer" in user_prompt or "skytte" in user_prompt: topic = "Backcourt Shooting"
+    elif "kontring" in user_prompt: topic = "Fast Break"
+    elif "försvar" in user_prompt: topic = "Defense Aggressive"
     
-    # Fallback om inga nyckelord hittas
-    main_topic = focus_keywords[0] if focus_keywords else "Handball general"
-    
-    # 2. Bygg Passet (90 minuter)
+    # 2. Bygg Passet (Mer text, mer detaljer)
     plan = []
     
-    # BLOCK 1: Uppvärmning (0-15)
+    # BLOCK 1: Uppvärmning
     plan.append({
         "time": "00:00 - 00:15",
         "phase": "Uppvärmning & Aktivering",
-        "drill": f"Dynamic warmup for {main_topic}",
-        "desc": "Puls, rörlighet och grenspecifik aktivering.",
-        "video_q": f"handball warmup {main_topic}"
+        "drill": f"Dynamic Warmup ({topic} Focus)",
+        "desc": "Börja med generell cirkulation (löpning). Gå över till dynamisk rörlighet för axlar och höfter. Avsluta med grenspecifik aktivering: Gummiband för axlar och snabba fötter i stege.",
+        "coaching": "• Noggrannhet i rörelserna.\n• Öka pulsen successivt.\n• Fokusera på 'Prehab' för axlarna.",
+        "video_q": f"handball dynamic warmup {topic}"
     })
     
-    # BLOCK 2: Teknik/Detalj (15-35)
+    # BLOCK 2: Teknik
     plan.append({
         "time": "00:15 - 00:35",
         "phase": "Teknik & Detaljer",
-        "drill": f"{main_topic} technical drills",
-        "desc": "Låg intensitet, högt fokus på utförande.",
-        "video_q": f"handball technical drills {main_topic}"
+        "drill": f"{topic} Technical Drills",
+        "desc": f"Isolerad teknikträning för {topic}. Ingen försvarare till en början, fokusera på korrekt utförande, timing och biomekanik. Jobba med många repetitioner.",
+        "coaching": "• Rätt armföring och fotarbete.\n• Hög koncentration varje repetition.\n• Ge individuell feedback.",
+        "video_q": f"handball technical training {topic} drills"
     })
     
-    # BLOCK 3: Huvudmoment (35-65) - Här använder vi användarens input direkt
+    # BLOCK 3: Huvudmoment (Spel)
     plan.append({
         "time": "00:35 - 01:05",
         "phase": "Huvudmoment (Spel)",
-        "drill": f"Concept: {user_prompt.capitalize()}",
-        "desc": "Matchlik situation. Tillämpa tekniken i spel 4mot4 eller 6mot6.",
-        "video_q": f"handball training {user_prompt}"
+        "drill": f"Concept Play: {topic} in 4vs4",
+        "desc": f"Applicera tekniken i spelmoment. Kör 4 mot 4 eller 6 mot 6 på ett mål. {user_prompt.capitalize()}. Provocera fram situationer där de måste använda det vi tränat på.",
+        "coaching": "• Stanna spelet när de gör rätt (positiv förstärkning).\n• Kräv matchtempo i besluten.\n• Acceptera tekniska fel, men inte felbeslut.",
+        "video_q": f"handball tactical training {topic}"
     })
     
-    # BLOCK 4: Fys/Avslut (65-80)
-    if "fys" in user_prompt:
-        phys_focus = "Heavy strength"
-    else:
-        phys_focus = "High intensity interval"
-        
+    # BLOCK 4: Fys
+    phys_type = "Strength" if "styrka" in user_prompt else "Cardio"
     plan.append({
         "time": "01:05 - 01:20",
         "phase": "Fys & Puls",
-        "drill": f"{phys_focus} finisher",
-        "desc": "Tömma tanken sista kvarten.",
-        "video_q": f"handball {phys_focus} training"
-    })
-    
-    # BLOCK 5: Nedvarvning (80-90)
-    plan.append({
-        "time": "01:20 - 01:30",
-        "phase": "Nedvarvning & Samling",
-        "drill": "Stretching & Debrief",
-        "desc": "Kolla av status i truppen inför nästa pass.",
-        "video_q": "handball cooldown routine"
+        "drill": f"High Intensity {phys_type} Finisher",
+        "desc": "Korta intensiva intervaller. Antingen Tabata (20s jobb/10s vila) eller klassiska 'Idioten'. Syftet är att tömma glykogendepåerna och träna pannbenet.",
+        "coaching": "• Ingen teknik, bara vilja.\n• Peppa varandra högljutt.\n• Ingen får ge upp.",
+        "video_q": f"handball {phys_type} drill intervals"
     })
     
     return plan
@@ -306,10 +293,10 @@ def main_app():
 
         user_input = st.text_area("Beskriv dina önskemål för AI:n:", height=100)
         
-        if st.button("🚀 GENERERA 90-MIN PROGRAM", use_container_width=True):
+        if st.button("🚀 GENERERA DETALJERAT PROGRAM", use_container_width=True):
             if user_input:
-                with st.spinner("AI Scoutar YouTube och bygger passet..."):
-                    time.sleep(2)
+                with st.spinner("AI Scoutar YouTube och skriver instruktioner..."):
+                    time.sleep(1.5)
                     st.session_state['gen_pass_v2'] = generate_smart_session_v2(user_input)
             else:
                 st.warning("Skriv något i rutan först!")
@@ -318,25 +305,51 @@ def main_app():
             st.markdown("---")
             st.subheader("Ditt Skräddarsydda Pass")
             
-            # Print-knapp
-            if st.button("🖨️ Öppna Utskriftsvy"): st.toast("Tryck Ctrl+P (Cmd+P) för att skriva ut")
-
+            # Loopa igenom passet och visa detaljer
             for block in st.session_state['gen_pass_v2']:
+                # Skapa en snygg länk
+                youtube_url = block['video_q'].replace(" ", "+")
+                
                 st.markdown(f"""
-                <div style="position:relative; margin-bottom:20px;">
+                <div style="position:relative; margin-bottom:25px;">
                     <div class="timeline-time">{block['time']}</div>
                     <div class="timeline-dot"></div>
                     <div class="timeline-block glass-card">
-                        <h3 style="margin:0;">{block['phase']}</h3>
-                        <p style="color:#60A5FA; font-weight:bold; margin:5px 0;">Övning: {block['drill']}</p>
-                        <p style="color:#cbd5e1; font-size:0.9em;">{block['desc']}</p>
-                        <a href="{block['video_q']}" target="_blank" style="display:inline-block; margin-top:10px; color:#F472B6; font-weight:bold; text-decoration:none;">
-                            ▶️ Hitta övningar på YouTube
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                            <h3 style="margin:0; color:#fff;">{block['phase']}</h3>
+                            <span class="badge badge-green">{block['drill']}</span>
+                        </div>
+                        
+                        <p style="margin-top:10px; font-size:1.05em; color:#e2e8f0;">
+                            <b>Beskrivning:</b><br>{block['desc']}
+                        </p>
+                        
+                        <div style="background:rgba(0,0,0,0.2); padding:10px; border-radius:8px; margin:10px 0; border-left:3px solid #F59E0B;">
+                            <b style="color:#F59E0B;">📢 COACHING POINTS:</b>
+                            <pre style="white-space: pre-wrap; font-family:inherit; color:#cbd5e1; margin:0;">{block['coaching']}</pre>
+                        </div>
+
+                        <a href="{youtube_url}" target="_blank">
+                            <button style="
+                                background: #FF0000; 
+                                color: white; 
+                                border: none; 
+                                padding: 8px 15px; 
+                                border-radius: 5px; 
+                                font-weight: bold; 
+                                cursor: pointer;
+                                display: inline-flex;
+                                align-items: center;
+                                gap: 5px;
+                            ">
+                                ▶️ SE ÖVNING PÅ YOUTUBE
+                            </button>
                         </a>
                     </div>
                 </div>
                 """, unsafe_allow_html=True)
 
+    
     # --- 3. KALENDER ---
     elif menu == "📅 Kalender & Närvaro":
         st.markdown("# Kalender & Närvaro")
