@@ -25,7 +25,7 @@ st.markdown("""
 @st.cache_resource
 def init_connection():
     try:
-        url = st.secrets["supabase"]["https://zdymfyyubggmqwrkysrk.supabase.com"]
+        url = st.secrets["supabase"]["https://zdymfyyubggmqwrkysrk.supabase.co"]
         key = st.secrets["supabase"]["eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpkeW1meXl1YmdnbXF3cmt5c3JrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzA3OTM4MzksImV4cCI6MjA4NjM2OTgzOX0.ENk7IZB1RAq1od-zI8TgdEEMwNw5PkUG-1oSVqpTuVk"]
         return create_client(url, key)
     except:
